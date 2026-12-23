@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aravinda Lakamapurmath — AI Engineering Lab</title>
+<meta name="description" content="Experiments, a technology radar, and notes from building data platforms and the pipelines that feed AI systems.">
+<meta name="author" content="Aravinda Lakamapurmath">
+<meta name="theme-color" content="#15181E">
+<link rel="canonical" href="https://aravinda-lakamapurmath.github.io/">
+<link rel="icon" href="data:image/svg%2Bxml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2315181E'/%3E%3Cpath d='M1 7 Q14 11 24 16' stroke='%233D7DFF' stroke-width='1.6' fill='none'/%3E%3Cpath d='M1 16 Q14 16 24 16' stroke='%232FBFA4' stroke-width='2' fill='none'/%3E%3Cpath d='M1 25 Q14 21 24 16' stroke='%233D7DFF' stroke-width='1.6' fill='none'/%3E%3Ccircle cx='24' cy='16' r='3' fill='%232FBFA4'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AI Engineering Lab">
+<meta property="og:title" content="Aravinda Lakamapurmath — AI Engineering Lab">
+<meta property="og:description" content="Experiments, a technology radar, and notes from building data platforms and the pipelines that feed AI systems.">
+<meta property="og:url" content="https://aravinda-lakamapurmath.github.io/">
+<meta property="og:image" content="https://aravinda-lakamapurmath.github.io/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:alt" content="Converging trajectory lines resolving to a single point, over the words: I build the data layer intelligence runs on.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Aravinda Lakamapurmath — AI Engineering Lab">
+<meta name="twitter:description" content="Experiments, a technology radar, and notes from building data platforms and the pipelines that feed AI systems.">
+<meta name="twitter:image" content="https://aravinda-lakamapurmath.github.io/og.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --gr:#15181E; --gr2:#1B1F27; --line:#2A2F3A; --line2:#353B47;
+  --pt:#DCE2EA; --sl:#8E97A5; --dim:#7D8694;
+  --el:#3D7DFF; --tl:#2FBFA4;
+  --mono:ui-monospace,"JetBrains Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+:focus-visible{outline:2px solid var(--el);outline-offset:3px}
+.skip{position:absolute;left:-9999px;top:0;background:var(--gr2);color:var(--pt);padding:12px 18px;z-index:99;border:1px solid var(--el)}
+.skip:focus{left:8px;top:8px}
+body{background:var(--gr);color:var(--pt);font-family:var(--sans);line-height:1.6;font-size:16px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto;padding:0 28px}
+a{color:var(--pt);text-decoration:none;border-bottom:1px solid var(--line2);transition:border-color .15s,color .15s}
+a:hover{border-color:var(--el);color:var(--el)}
+h1,h2,h3{font-weight:500;letter-spacing:-0.01em}
+section{padding:72px 0;border-top:1px solid var(--line)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.lede{color:var(--sl);font-size:17px;max-width:64ch;margin-top:12px}
+code{font-family:var(--mono);font-size:.88em;background:var(--gr2);padding:1px 5px;border-radius:3px;color:var(--pt)}
+h2{font-size:27px;margin-top:12px}
+h3{font-size:16px}
+
+/* nav */
+nav{position:sticky;top:0;background:rgba(21,24,30,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);z-index:9}
+nav .wrap{display:flex;gap:22px;align-items:center;height:54px;font-family:var(--mono);font-size:12px;flex-wrap:wrap}
+nav a{border:0;color:var(--sl);letter-spacing:.04em}
+nav a:hover{color:var(--pt)}
+nav .me{color:var(--pt)}
+
+/* hero */
+header{padding:80px 0 64px;display:flex;gap:40px;align-items:center;flex-wrap:wrap}
+.hero-t{flex:999 1 440px;min-width:0}
+.hero-m{flex:1 1 300px;min-width:0;display:flex;justify-content:flex-end}
+.hero-m svg{width:100%;height:auto;max-width:420px}
+h1{font-size:clamp(30px,4.6vw,44px);line-height:1.14;margin:16px 0 18px;max-width:18ch}
+h1 em{font-style:normal;color:var(--el)}
+.tags{font-family:var(--mono);font-size:13px;color:var(--dim);margin-top:24px}
+
+/* cards */
+.grid{display:grid;gap:14px;margin-top:24px}
+@media(min-width:760px){.grid.two{grid-template-columns:1fr 1fr}}
+.card{background:var(--gr2);border:1px solid var(--line);border-radius:10px;padding:20px}
+.card p{color:var(--sl);font-size:14px;margin-top:7px}
+.meta{display:flex;gap:16px;margin-top:13px;font-family:var(--mono);font-size:11px;color:var(--dim);flex-wrap:wrap}
+.meta b{color:var(--pt);font-weight:500}
+.st{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:20px;border:1px solid var(--line2);color:var(--dim)}
+.st.live{color:var(--tl);border-color:rgba(47,191,164,.45)}
+.st.build{color:var(--el);border-color:rgba(61,125,255,.45)}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+
+/* demo */
+.demo{margin-top:18px;border-top:1px solid var(--line);padding-top:18px}
+.ctl{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-bottom:18px}
+button{font-family:var(--sans);font-size:13px;color:var(--pt);background:transparent;border:1px solid var(--line2);border-radius:6px;padding:7px 13px;cursor:pointer;transition:all .15s}
+button:hover{border-color:var(--sl)}
+button.on{background:var(--pt);color:var(--gr);border-color:var(--pt)}
+button.go{border-color:var(--el);color:var(--el)}
+button.go:hover{background:var(--el);color:#06183F}
+button:disabled{opacity:.4;cursor:default}
+.track{position:relative;height:104px;border-left:1px solid var(--line2);border-bottom:1px solid var(--line2);margin:6px 0}
+.row{position:absolute;width:6px;border-radius:2px;background:var(--pt);transition:opacity .45s,background .45s}
+.row.lost{background:var(--el);opacity:.25}
+.win{position:absolute;top:0;bottom:0;background:rgba(47,191,164,.1);border-left:1px solid var(--tl);border-right:1px solid var(--tl);opacity:0;transition:opacity .3s}
+.axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--dim)}
+.score{display:flex;gap:26px;margin-top:16px;flex-wrap:wrap}
+.score div{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.score b{display:block;font-size:22px;font-weight:500;color:var(--pt);margin-top:2px}
+.score b.bad{color:var(--el)}
+.verdict{margin-top:14px;font-size:13.5px;color:var(--sl);min-height:40px}
+
+/* radar */
+.filters{display:flex;gap:7px;flex-wrap:wrap;margin:20px 0 6px}
+.chip{font-family:var(--mono);font-size:11px;letter-spacing:.06em;padding:5px 11px;border:1px solid var(--line2);border-radius:20px;cursor:pointer;color:var(--dim);background:transparent;transition:all .15s}
+.chip.on{color:var(--gr);background:var(--pt);border-color:var(--pt)}
+.item{display:grid;grid-template-columns:72px 1fr;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
+.tag{font-family:var(--mono);font-size:10px;letter-spacing:.08em;align-self:start;padding-top:3px}
+.t-adopt{color:var(--tl)} .t-trial{color:var(--el)} .t-assess{color:var(--sl)} .t-hold{color:var(--dim)}
+.item h3{font-size:15px}
+.item p{font-size:13px;color:var(--sl);margin-top:3px}
+.when{font-family:var(--mono);font-size:10px;color:var(--dim);margin-top:5px}
+
+/* journal */
+.log{border-left:1px solid var(--line2);padding-left:22px;margin-top:24px}
+.entry{position:relative;padding-bottom:26px}
+.entry::before{content:"";position:absolute;left:-26px;top:7px;width:7px;height:7px;border-radius:50%;background:var(--el)}
+.entry .d{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.entry h3{margin:4px 0 5px}
+.entry p{color:var(--sl);font-size:14px}
+footer{padding:52px 0 72px;border-top:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--dim)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav><div class="wrap">
+  <span class="me">aravinda</span>
+  <a href="#experiments">experiments</a>
+  <a href="#radar">radar</a>
+  <a href="#projects">projects</a>
+  <a href="#writing">writing</a>
+  <a href="#journal">journal</a>
+</div></nav>
+
+<div class="wrap">
+
+<main id="main">
+<header>
+  <div class="hero-t">
+    <div class="eyebrow">Aravinda Lakamapurmath · Bengaluru</div>
+    <h1>I build the data layer <em>intelligence runs on</em>.</h1>
+    <p class="lede">A working lab, not a portfolio. Experiments I'm running, technology I'm
+    tracking with dates and sources, projects I maintain, and a journal of what each one
+    actually taught me — including the parts I got wrong.</p>
+    <div class="tags">Data infrastructure &nbsp;·&nbsp; AI systems &nbsp;·&nbsp; Distributed compute &nbsp;·&nbsp; Open source</div>
+  </div>
+  <div class="hero-m">
+    <svg viewBox="0 0 480 300" role="img" aria-label="Many trajectories converging on a single resolved signal">
+      <g fill="none" stroke="#DCE2EA" stroke-linecap="round">
+        <path d="M10 28 C 170 28, 240 150, 440 150" stroke-width="1" opacity=".16"/>
+        <path d="M10 72 C 200 72, 265 150, 440 150" stroke-width="1" opacity=".24"/>
+        <path d="M10 112 C 225 112, 285 150, 440 150" stroke-width="1" opacity=".34"/>
+        <path d="M10 188 C 225 188, 285 150, 440 150" stroke-width="1" opacity=".34"/>
+        <path d="M10 228 C 200 228, 265 150, 440 150" stroke-width="1" opacity=".24"/>
+        <path d="M10 272 C 170 272, 240 150, 440 150" stroke-width="1" opacity=".16"/>
+      </g>
+      <path d="M10 150 L 440 150" stroke="#3D7DFF" stroke-width="1.4" fill="none" opacity=".85"/>
+      <path d="M10 92 C 235 92, 295 150, 440 150" stroke="#2FBFA4" stroke-width="1.4" fill="none" opacity=".9"/>
+      <circle cx="440" cy="150" r="4.5" fill="#3D7DFF"/>
+      <circle cx="440" cy="150" r="10" fill="none" stroke="#3D7DFF" stroke-width="1" opacity=".35"/>
+    </svg>
+  </div>
+</header>
+
+<section id="experiments">
+  <div class="eyebrow">Lab</div>
+  <h2>Experiments</h2>
+  <p class="lede">Small, bounded, and measured. Each one answers a question I couldn't
+  answer by reading.</p>
+
+  <div class="card" style="margin-top:24px">
+    <div class="head">
+      <h3>Where incremental pipelines lose rows</h3>
+      <span class="st live">live · try it</span>
+    </div>
+    <p>A bulk export represents an instant in time. Resources that change <em>while</em> it
+    runs are not in it. What you feed back as the next run's starting point decides whether
+    you ever see them again. Pick a strategy and run three cycles.</p>
+    <div class="demo" role="group" aria-label="Interactive watermark demonstration">
+      <div class="ctl">
+        <button id="b-correct" class="on" onclick="setMode('txn')">transactionTime</button>
+        <button id="b-wrong" onclick="setMode('wall')">wall-clock</button>
+        <button class="go" id="run" onclick="run()">Run 3 cycles</button>
+        <button onclick="reset()">Reset</button>
+      </div>
+      <div class="track" id="track" role="img" aria-label="Timeline of resource changes; bars dim as they are ingested"><div class="win" id="win" aria-hidden="true"></div></div>
+      <div class="axis"><span>t0</span><span>time &rarr;</span><span>t9</span></div>
+      <div class="score">
+        <div>Ingested<b id="s-ok">0</b></div>
+        <div>Silently lost<b id="s-lost" class="bad">0</b></div>
+        <div>Errors raised<b id="s-err">0</b></div>
+      </div>
+      <p class="verdict" id="verdict">Each bar is one resource, placed at the moment it
+      changed. Press run.</p>
+    </div>
+  </div>
+
+  <div class="grid two">
+    <div class="card">
+      <div class="head"><h3>An MCP server for lakehouse metadata</h3><span class="st build">building</span></div>
+      <p>The July 2026 spec made MCP stateless — no sessions, no handshake. That turns it
+      into an ordinary HTTP workload, which is an infrastructure problem rather than an
+      AI one. Question: can table lineage and freshness be exposed as MCP tools an agent
+      can actually reason over?</p>
+      <div class="meta"><span>Python</span><span>MCP 2026-07-28</span><span>Iceberg</span></div>
+    </div>
+    <div class="card">
+      <div class="head"><h3>Catalog in files vs catalog in SQL</h3><span class="st">queued</span></div>
+      <p>DuckLake puts lakehouse metadata in a SQL database instead of object-storage
+      files, and claims catalog operations 7–102× faster than its own 1.0. Question: on
+      identical data and identical hardware, where does that gap actually show up — and
+      where does it not?</p>
+      <div class="meta"><span>DuckLake 1.1</span><span>Iceberg 1.11</span><span>DuckDB 2.0</span></div>
+    </div>
+    <div class="card">
+      <div class="head"><h3>The single-node vector ceiling</h3><span class="st">queued</span></div>
+      <p>Published benchmarks put pgvector at roughly 1M vectors on an 8 vCPU / 16 GB node,
+      with 2M failing to build. Question: does that hold on my own hardware, and what does
+      the failure actually look like when you cross it?</p>
+      <div class="meta"><span>pgvector</span><span>Postgres</span><span>reproduction</span></div>
+    </div>
+    <div class="card">
+      <div class="head"><h3>Context as a budget, not a window</h3><span class="st">queued</span></div>
+      <p>Tool-result clearing is now considered cheaper than compaction for long-running
+      agents. Question: on a pipeline-debugging agent, what does each strategy cost in
+      tokens, and which one loses the information you needed?</p>
+      <div class="meta"><span>agents</span><span>context engineering</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="radar">
+  <div class="eyebrow">Technology radar · December 2026</div>
+  <h2>What I'm tracking</h2>
+  <p class="lede">Dated, sourced, and classified by what I'd actually do about it. Updated
+  as things move, not on a schedule.</p>
+  <div class="filters" id="filters"></div>
+  <div id="items"></div>
+</section>
+
+<section id="projects">
+  <div class="eyebrow">Open source</div>
+  <h2>Projects</h2>
+  <div class="grid two">
+    <div class="card">
+      <div class="head"><h3><a href="https://github.com/aravinda-lakamapurmath/bulkfhir">bulkfhir</a></h3><span class="st live">maintained</span></div>
+      <p>Resumable, streaming Python client for a healthcare bulk-export API. Handles the
+      things that break in production: retry headers in both legal formats, token refresh
+      mid-export, resume after a crash, backend-services auth.</p>
+      <div class="meta"><span><b>49</b> tests</span><span><b>3.10–3.13</b></span><span><b>MIT</b></span></div>
+    </div>
+    <div class="card">
+      <div class="head"><h3>fhirlake</h3><span class="st build">pre-release</span></div>
+      <p>Incremental ingestion into an Apache Iceberg lakehouse with no Spark, no JVM and
+      no cluster. Atomic upserts, deletion reconciliation, watermarks that can't move
+      backwards, lineage from every row to the manifest that produced it.</p>
+      <div class="meta"><span><b>46</b> tests</span><span><b>96%</b> coverage</span><span><b>2</b> bugs found pre-release</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="writing">
+  <div class="eyebrow">Writing</div>
+  <h2>Articles</h2>
+  <div class="card" style="margin-top:24px">
+    <h3><a href="https://www.linkedin.com/pulse/what-fhir-bulk-data-spec-doesnt-tell-you-aravinda-lakamapurmath-u0lmf/">What the FHIR Bulk Data spec doesn't tell you</a></h3>
+    <p>Eight things that break in production and are not obvious from the happy path.
+    Including a bug I shipped myself, and the test that caught it.</p>
+    <div class="meta"><span>23 December 2026</span><span>1,200 words</span></div>
+  </div>
+</section>
+
+<section id="journal">
+  <div class="eyebrow">Learning journal</div>
+  <h2>What I got wrong, and what it taught me</h2>
+  <p class="lede">The useful half of engineering is the part that doesn't make it into
+  documentation.</p>
+  <div class="log">
+    <div class="entry">
+      <div class="d">23 December 2026</div>
+      <h3>A test written to find data loss found a crash instead</h3>
+      <p>I wrote a concurrency test expecting to prove that parallel writers drop rows.
+      They didn't — the catalog serialised them correctly. What the test actually caught
+      was a check-then-act race in table creation: two pipelines both saw "no such table",
+      both tried to create it, and the loser crashed. The bug I was looking for wasn't
+      there; a different one was.</p>
+    </div>
+    <div class="entry">
+      <div class="d">23 December 2026</div>
+      <h3>Atomic at the catalog is not atomic at the snapshot</h3>
+      <p>Wrapping a delete and an append in one transaction still produces two snapshots.
+      What makes it safe is that the catalog commit happens once, so no reader ever sees
+      the gap between them. Two separate commits look almost identical in code and lose
+      rows on a crash. I proved it: a three-row table read back one row.</p>
+    </div>
+    <div class="entry">
+      <div class="d">23 December 2026</div>
+      <h3>Recovery through replay is not the same as atomicity</h3>
+      <p>A single table's upsert is genuinely atomic. A run across several tables is not —
+      one can land while another fails, and they disagree until the next run heals them.
+      Conflating the two is how you end up believing a pipeline is safer than it is.</p>
+    </div>
+    <div class="entry">
+      <div class="d">22 December 2026</div>
+      <h3>A standard library function that raises where I expected None</h3>
+      <p>Python's RFC-date parser raises on malformed input rather than returning None.
+      A junk retry header from a misbehaving server would have killed a running export.
+      My own test caught it before release, which is the entire argument for writing tests
+      against a mock server that behaves badly on purpose.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer>
+  Static page. No tracking, no analytics, no cookies.<br>
+  <a href="https://github.com/aravinda-lakamapurmath">github</a> ·
+  <a href="https://www.linkedin.com/in/aravinda-l-m">linkedin</a>
+</footer>
+</div>
+
+<script>
+var RADAR=[
+ ["ADOPT","MCP went stateless","Sessions and the initialize handshake removed. Capability discovery, multi round-trip requests, hardened auth.","Spec 2026-07-28 · 28 Jul 2026"],
+ ["ADOPT","Apache Iceberg v3 is the production target","Deletion vectors, VARIANT, row lineage, table encryption.","Iceberg 1.11.0 · 19 May 2026"],
+ ["ADOPT","Iceberg pushed into cloud storage layers","Managed REST catalog endpoints; same tables local and in production.","S3 Tables VARIANT · Jul 2026"],
+ ["ADOPT","Context engineering became a discipline","Tool-result clearing over compaction; external memory for what must survive a reset.","Through 2026"],
+ ["ADOPT","Open weights are genuinely competitive","Qwen4-35B-A3B, Apache-2.0, 3B active, ~1M context. DeepSeek-V4.1-Flash, MIT, 552B MoE.","3 and 14 Dec 2026"],
+ ["ADOPT","pgvector is enough far longer than assumed","~1M vectors at ~3,600 QPS on 8 vCPU / 16 GB. 2M will not build.","Benchmarks to 4 Dec 2026"],
+ ["ADOPT","Single-node engines got serious","DuckDB 2.0 LTS; Polars 2.0 made streaming the default for larger-than-memory work.","Nov and Oct 2026"],
+ ["ADOPT","vLLM v0.35.0","PagedAttention, continuous batching, disaggregated prefill across many accelerators.","8 Dec 2026"],
+ ["TRIAL","DuckLake 1.1","Lakehouse metadata in a SQL database. Catalog operations 7–102× faster than 1.0.","21 Oct 2026"],
+ ["TRIAL","SGLang reached 1.0","First 1.x release; drops options deprecated in 0.5.","v1.0.0 · 4 Dec 2026"],
+ ["ASSESS","Catalogs becoming the control plane","Governance and access control moving out of engines and into the catalog tier.","Polaris TLP · 18 Feb 2026"],
+ ["ASSESS","Inference control plane separating from the engine","llm-d, Dynamo and Ray Serve orchestrate above vLLM and SGLang.","Sept 2026 snapshot"],
+ ["ASSESS","Agent memory looks nothing like RAG","Write-heavy continuous writes, not read-optimised ANN.","2026"],
+ ["ASSESS","MCP deployment scale","Reported 10,000+ servers in production. Secondary source, unaudited — treating with caution.","Mid-2026"],
+ ["HOLD","OpenTelemetry GenAI conventions","All 63 gen_ai.* keys still Development status. OTLP is stable; the field names are not.","Counted 16 Nov 2026"]
+];
+var filter="ALL";
+function radar(){
+  var f=document.getElementById("filters"),o=document.getElementById("items");
+  var modes=["ALL","ADOPT","TRIAL","ASSESS","HOLD"];
+  f.innerHTML=modes.map(function(m){
+    return '<button class="chip'+(m==filter?' on':'')+'" onclick="setF(\''+m+'\')">'+m.toLowerCase()+'</button>';}).join("");
+  o.innerHTML=RADAR.filter(function(r){return filter=="ALL"||r[0]==filter;}).map(function(r){
+    return '<div class="item"><div class="tag t-'+r[0].toLowerCase()+'">'+r[0].toLowerCase()+
+      '</div><div><h3>'+r[1]+'</h3><p>'+r[2]+'</p><div class="when">'+r[3]+'</div></div></div>';}).join("");
+}
+function setF(m){filter=m;radar();}
+radar();
+
+var MODE="txn",N=26,res=[],busy=false;
+function set(id,v){document.getElementById(id).textContent=v;}
+function reset(){
+  res=[];var t=document.getElementById("track");
+  Array.prototype.forEach.call(t.querySelectorAll(".row"),function(e){e.remove();});
+  for(var i=0;i<N;i++){
+    var at=(i+0.5)/N*100,h=16+((i*37)%42);
+    var d=document.createElement("div");
+    d.className="row";d.style.left=at+"%";d.style.height=h+"px";d.style.bottom="0";
+    t.appendChild(d);res.push({at:at,el:d,state:"new"});
+  }
+  document.getElementById("win").style.opacity=0;
+  set("s-ok",0);set("s-lost",0);set("s-err",0);
+  document.getElementById("verdict").textContent="Each bar is one resource, placed at the moment it changed. Press run.";
+}
+function setMode(m){
+  if(busy)return;MODE=m;
+  document.getElementById("b-correct").className=(m=="txn")?"on":"";
+  document.getElementById("b-wrong").className=(m=="wall")?"on":"";
+  reset();
+}
+function run(){
+  if(busy)return;busy=true;reset();
+  document.getElementById("run").disabled=true;
+  var win=document.getElementById("win");
+  var kicks=[0,33,66],SNAP=20,DONE=28;
+  var ok=0,lost=0,i=0,prevTxn=-1,prevDone=-1;
+  function step(){
+    if(i>=kicks.length){finish(ok,lost);return;}
+    var k=kicks[i],txn=k+SNAP,done=k+DONE;
+    var since=(i===0)?-1:(MODE=="txn"?prevTxn:prevDone);
+    win.style.left=k+"%";win.style.width=DONE+"%";win.style.opacity=1;
+    setTimeout(function(){
+      res.forEach(function(r){
+        if(r.state!=="new")return;
+        if(r.at>since&&r.at<=txn){r.state="ok";r.el.style.opacity=.3;ok++;}
+      });
+      if(MODE=="wall"&&i>0){
+        res.forEach(function(r){
+          if(r.state==="new"&&r.at>prevTxn&&r.at<=prevDone){r.state="lost";r.el.classList.add("lost");lost++;}
+        });
+      }
+      set("s-ok",ok);set("s-lost",lost);
+      prevTxn=txn;prevDone=done;i++;setTimeout(step,560);
+    },660);
+  }
+  step();
+}
+function finish(ok,lost){
+  busy=false;document.getElementById("run").disabled=false;
+  document.getElementById("win").style.opacity=0;
+  var v=document.getElementById("verdict");
+  if(MODE=="txn"){
+    v.innerHTML="Nothing lost. Each run asked for everything changed since the previous "+
+    "manifest's <code>transactionTime</code>, so the next window reopened exactly where the "+
+    "last one closed. Anything that changed during an export was picked up by the run after it.";
+  }else{
+    v.innerHTML="<strong style='color:var(--el)'>"+lost+" resources are gone.</strong> The "+
+    "watermark jumped to the wall-clock time each export finished, so everything that changed "+
+    "between the snapshot and the download completing fell into a gap no future run will ask "+
+    "for. No exception. No error in the manifest. The row count simply became wrong.";
+  }
+}
+reset();
+</script>
+</body>
+</html>
