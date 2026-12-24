@@ -43,6 +43,9 @@ a:hover{border-color:var(--el);color:var(--el)}
 h1,h2,h3{font-weight:500;letter-spacing:-0.01em}
 section{padding:72px 0;border-top:1px solid var(--line)}
 .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.ship{color:var(--sl);font-size:14px;line-height:1.55;margin-top:12px}
+.install{margin-top:12px;padding:10px 14px;background:var(--gr);border:1px solid var(--line2);font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;color:var(--tl)}
+.install code{font-family:inherit}
 .caveat{color:var(--dim);font-size:13px;line-height:1.5;margin-top:10px;padding-left:12px;border-left:1px solid var(--line2)}
 .lede{color:var(--sl);font-size:17px;max-width:64ch;margin-top:12px}
 code{font-family:var(--mono);font-size:.88em;background:var(--gr2);padding:1px 5px;border-radius:3px;color:var(--pt)}
@@ -242,11 +245,14 @@ footer{padding:52px 0 72px;border-top:1px solid var(--line);font-family:var(--mo
   <h2>Projects</h2>
   <div class="grid two">
     <div class="card">
-      <div class="head"><h3><a href="https://github.com/aravinda-lakamapurmath/bulkfhir">bulkfhir</a></h3><span class="st live">maintained</span></div>
+      <div class="head"><h3><a href="https://github.com/aravinda-lakamapurmath/bulkfhir">bulkfhir</a></h3><span class="st live">released</span></div>
       <p>Resumable, streaming Python client for a healthcare bulk-export API. Handles the
       things that break in production: retry headers in both legal formats, token refresh
       mid-export, resume after a crash, backend-services auth.</p>
-      <div class="meta"><span><b>49</b> tests</span><span><b>3.10–3.13</b></span><span><b>MIT</b></span></div>
+      <p class="ship"><b>v0.1.0</b> published to <a href="https://pypi.org/project/bulkfhir/">PyPI</a>
+      on 24 December 2026, via GitHub Actions and OIDC trusted publishing — no stored token.</p>
+      <div class="install"><code>pip install bulkfhir</code></div>
+      <div class="meta"><span><b>49</b> tests</span><span><b>3.10–3.13</b></span><span><b>1</b> runtime dependency</span><span><b>MIT</b></span></div>
     </div>
     <div class="card">
       <div class="head"><h3>fhirlake</h3><span class="st build">pre-release</span></div>
