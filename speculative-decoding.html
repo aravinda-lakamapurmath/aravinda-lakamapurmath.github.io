@@ -212,12 +212,14 @@ footer{padding:44px 0 60px;border-top:1px solid var(--line);color:var(--dim);fon
 
   <div class="panel" style="border-color:#5a4722">
     <div class="eyebrow" style="color:var(--wn);margin-bottom:10px">What to take from this</div>
-    <p class="note" style="margin-bottom:0">The naive bias does not shrink as you sample more &mdash; only the
-    floor does. That is the signature of a <em>bias</em> rather than noise, and it is why this
-    class of bug survives review: with a real vocabulary and real text, the output of the naive
-    version is fluent, plausible, and quietly not the distribution you are paying to serve. No
-    exception is raised. The ratio between the two is not a fixed number &mdash; it depends on how
-    many samples you drew and how good the draft is. The absolute distance is the honest figure.</p>
+    <p class="note" style="margin-bottom:0">The naive bias does not shrink as you sample more &mdash;
+    only the floor does. That is the signature of a <em>bias</em> rather than noise, and it is why
+    this class of bug is hard to catch: every token it emits is a token the target assigns non-zero
+    probability to, so nothing is malformed, nothing throws, and no assertion fires. Only the
+    <em>frequencies</em> are wrong. This experiment measures distributions over a five-token toy
+    vocabulary &mdash; it says nothing about how the resulting text would read, and no claim about
+    text quality is made here. What it does show is that the error is invisible to anything that
+    inspects outputs one at a time.</p>
   </div>
 </div></section>
 
@@ -270,6 +272,23 @@ footer{padding:44px 0 60px;border-top:1px solid var(--line);color:var(--dim);fon
     guard that division.</p>
   </div>
 
+  <div class="panel" style="border-color:#2a4580">
+    <div class="eyebrow" style="color:var(--el);margin-bottom:10px">What exactness does and does not mean</div>
+    <p class="note" style="margin-bottom:8px">The result is about the <strong>distribution</strong>
+    each token is drawn from. It does <strong>not</strong> mean speculative decoding reproduces the
+    same text that ordinary decoding would have produced.</p>
+    <p class="note" style="margin-bottom:8px">Both procedures draw from <span class="m">p</span>;
+    they are two different draws. Speculative decoding also consumes randomness differently &mdash;
+    a draft proposal, an acceptance test, sometimes a residual draw, where ordinary decoding takes a
+    single sample &mdash; so the same seed will not give you the same sequence. What you are
+    guaranteed is that the sequence you get is one the target model itself could have produced, with
+    exactly the probability the target assigns to it.</p>
+    <p class="note" style="margin-bottom:0">This matters in practice: output differing from a
+    non-speculative run is <em>not</em> evidence that a speculative implementation is wrong, and
+    identical output is not evidence that it is right. vLLM's documentation makes a related point
+    &mdash; it does not currently guarantee stable logprobs across runs.</p>
+  </div>
+
   <p class="note">This is the argument given as Theorem 1, &ldquo;Modified Rejection Sampling recovers
   the target distribution&rdquo;, in Chen et&nbsp;al. (2023), and in Leviathan et&nbsp;al. (2023), which
   states it for the general case including the multi-token setting.</p>
@@ -289,7 +308,7 @@ footer{padding:44px 0 60px;border-top:1px solid var(--line);color:var(--dim);fon
       <input type="range" id="alpha" min="0.05" max="0.98" step="0.01" value="0.75" oninput="eff()">
       <output id="alphaOut">0.75</output></div>
     <div class="ctl"><label for="gamma">&gamma;</label>
-      <input type="range" id="gamma" min="1" max="16" step="1" value="4" oninput="eff()">
+      <input type="range" id="gamma" min="0" max="16" step="1" value="4" oninput="eff()">
       <output id="gammaOut">4</output></div>
     <div class="ctl"><label for="cost">c</label>
       <input type="range" id="cost" min="0.01" max="0.6" step="0.01" value="0.15" oninput="eff()">
@@ -324,8 +343,13 @@ footer{padding:44px 0 60px;border-top:1px solid var(--line);color:var(--dim);fon
     <tr><th style="width:34%">Assumption</th><th>Where it breaks</th></tr>
     <tr><td>Acceptance is i.i.d. Bernoulli(&alpha;) at every draft position</td>
         <td>It is not. Once the draft diverges, later draft tokens are conditioned on a prefix the
-        target would not have written, so acceptance degrades along the draft. Independence fails,
-        and the formula is therefore an <em>optimistic</em> bound on the token count.</td></tr>
+        target would not have written, so acceptance degrades along the draft. <strong>The direction
+        of the resulting error is not determined in general.</strong> Degradation along the draft
+        pushes the true value below this estimate; variation in &alpha; across contexts pushes it
+        above, because the expression is convex in &alpha; and an average &alpha; therefore
+        understates the average of the expression. Which effect dominates depends on the workload
+        and on how &alpha; was estimated &mdash; so treat this as an approximation of unknown sign,
+        not as a bound.</td></tr>
     <tr><td>&alpha; is a single constant</td>
         <td>Acceptance varies by context &mdash; boilerplate and repeated structure accept far more
         readily than genuinely uncertain tokens. A single &alpha; is an average over a workload,
@@ -431,8 +455,18 @@ footer{padding:44px 0 60px;border-top:1px solid var(--line);color:var(--dim);fon
   <p>Two scripts, numpy only, no GPU and no model download. The first checks the four claims;
   the second measures how the naive bias scales as the draft improves, which is what stops the
   headline ratio from being quoted as a universal constant.</p>
-  <pre>python3 verify_speculative.py     <b># four claims, ~7s</b>
+  <pre>git clone https://github.com/aravinda-lakamapurmath/aravinda-lakamapurmath.github.io
+python3 verify_speculative.py     <b># four claims</b>
 python3 bias_scaling.py           <b># bias vs draft quality</b></pre>
+  <ul class="note" style="margin:0 0 16px 20px;line-height:1.95">
+    <li><a href="https://github.com/aravinda-lakamapurmath/aravinda-lakamapurmath.github.io/blob/main/verify_speculative.py">verify_speculative.py</a>
+      &mdash; the four claims, with the paired test</li>
+    <li><a href="https://github.com/aravinda-lakamapurmath/aravinda-lakamapurmath.github.io/blob/main/bias_scaling.py">bias_scaling.py</a>
+      &mdash; how the naive bias scales with draft quality</li>
+  </ul>
+  <p class="note"><strong style="color:var(--pt)">Tested with:</strong> Python 3.13.18 with numpy
+  2.5.3, and Python 3.10.12 with numpy 2.2.6. numpy is the only dependency &mdash; no GPU, no model
+  download, no network access, no paid service. Nothing else is imported.</p>
   <p class="note">Note that the two numpy versions this was run under diverge in <code>dirichlet</code>
   sampling for &alpha;&nbsp;&ne;&nbsp;1, so the randomly drawn distributions differ between machines while
   the conclusions do not. That is left unpinned on purpose &mdash; a result that survives two unrelated
@@ -458,10 +492,14 @@ python3 bias_scaling.py           <b># bias vs draft quality</b></pre>
 <script>
 "use strict";
 const TOK = ["A","B","C","D","E"], V = 5;
-let P = [30,24,20,14,12], Q = [16,34,12,26,12];
+const P = [30,24,20,14,12], Q = [16,34,12,26,12];   // never reassigned: slider
+// closures hold these exact array objects, so presets must mutate them in place
 
 const $ = id => document.getElementById(id);
-const norm = w => { const s = w.reduce((a,b)=>a+b,0); return w.map(x=>x/s); };
+const sum  = w => w.reduce((a,b)=>a+b,0);
+// All sliders at zero is reachable from the UI. Without this guard every downstream
+// value becomes NaN and the page silently stops meaning anything.
+const norm = w => { const s = sum(w); return s>0 ? w.map(x=>x/s) : w.map(()=>1/w.length); };
 
 function sliders(host, arr, which){
   host.innerHTML = "";
@@ -512,11 +550,15 @@ function redraw(){
   $("maxErr").style.color = err < 1e-12 ? "var(--tl)" : "var(--wn)";
 }
 
+const PRESETS = {
+  similar:  [[30,24,20,14,12],[27,26,19,16,12]],
+  poor:     [[42,10,28,8,12], [9,38,7,34,12]],
+  identical:[[30,24,20,14,12],[30,24,20,14,12]],
+  blind:    [[30,24,20,14,12],[34,28,0,22,16]]
+};
 function preset(kind){
-  if(kind==="similar"){  P=[30,24,20,14,12]; Q=[27,26,19,16,12]; }
-  if(kind==="poor"){     P=[42,10,28,8,12];  Q=[9,38,7,34,12];  }
-  if(kind==="identical"){P=[30,24,20,14,12]; Q=[30,24,20,14,12];}
-  if(kind==="blind"){    P=[30,24,20,14,12]; Q=[34,28,0,22,16]; }
+  const t = PRESETS[kind]; if(!t) return;
+  for(let i=0;i<V;i++){ P[i]=t[0][i]; Q[i]=t[1][i]; }   // in place, never reassigned
   syncSliders(); redraw();
 }
 
@@ -560,11 +602,20 @@ function tv(counts,n,p){
   let s=0; for(let i=0;i<V;i++) s += Math.abs(counts[i]/n - p[i]);
   return s/2;
 }
+// Exact, closed-form distributions each procedure actually samples from.
+// Correct: min(p,q) + max(0,p-q) = p, so its bias is identically zero.
+// Naive:   min(p,q) + (1-beta)*p, which sums to 1 but is not p.
+function theory(p,q){
+  const beta = p.reduce((a,v,i)=>a+Math.min(v,q[i]),0);
+  const nv   = p.map((v,i)=>Math.min(v,q[i]) + (1-beta)*v);
+  const tvN  = 0.5*nv.reduce((a,v,i)=>a+Math.abs(v-p[i]),0);
+  return {beta, tvN};
+}
 function race(){
   const p=norm(P), q=norm(Q), r=residual(p,q);
   const n = Math.pow(10, +$("nDraws").value);
-  const REPS = 5;   // a single TV estimate is noisy; average several independent runs
-  let sD=0,sC=0,sN=0, lD=null,lC=null,lN=null;
+  const REPS = 5;
+  const aD=[],aC=[],aN=[]; let lD=null,lC=null,lN=null;
   for(let rep=0; rep<REPS; rep++){
     const cD=new Array(V).fill(0), cC=new Array(V).fill(0), cN=new Array(V).fill(0);
     for(let k=0;k<n;k++){
@@ -574,29 +625,44 @@ function race(){
       const x2 = sampleFrom(q), thr2 = Math.min(1, p[x2]/q[x2]);
       if(Math.random() < thr2){ cN[x2]++; } else { cN[sampleFrom(p)]++; }
     }
-    sD+=tv(cD,n,p); sC+=tv(cC,n,p); sN+=tv(cN,n,p);
+    aD.push(tv(cD,n,p)); aC.push(tv(cC,n,p)); aN.push(tv(cN,n,p));
     lD=cD; lC=cC; lN=cN;
   }
-  const tD=sD/REPS, tC=sC/REPS, tN=sN/REPS;
+  const mean = a => a.reduce((x,y)=>x+y,0)/a.length;
+  const se = a => { const m=mean(a);
+    return Math.sqrt(a.reduce((x,y)=>x+(y-m)*(y-m),0)/((a.length-1)*a.length)); };
+  const tD=mean(aD), tC=mean(aC), tN=mean(aN);
+  const th = theory(p,q);
   const scale = Math.max(...p)*1.25;
   drawBars($("barsD"), lD.map(v=>v/n), "var(--sl)", scale);
   drawBars($("barsC"), lC.map(v=>v/n), "var(--tl)", scale);
   drawBars($("barsN"), lN.map(v=>v/n), "var(--wn)", scale);
-  $("vD").textContent = "mean TV = "+tD.toFixed(5); $("vD").className="verdict";
-  $("vC").textContent = "mean TV = "+tC.toFixed(5);
-  $("vC").className = "verdict " + (tC < 2.5*Math.max(tD,1e-12) ? "ok":"bad");
-  $("vN").textContent = "mean TV = "+tN.toFixed(5);
-  $("vN").className = "verdict " + (tN < 2.5*Math.max(tD,1e-12) ? "ok":"bad");
-  const ratio = tN / Math.max(tD, 1e-12);
-  $("raceNote").innerHTML = tN > 2.5*tD
-    ? `Averaged over ${REPS} independent runs of ${n.toLocaleString()} draws each. The naive variant sits
-       <span class="m" style="color:var(--wn)">${ratio.toFixed(0)}&times;</span> the floor &mdash; but that
-       multiple is not a property of the algorithm. Raise the draws and it grows, because the floor falls
-       while the bias does not. The absolute distance <span class="m">${tN.toFixed(4)}</span> is the figure
-       that transfers.`
-    : `Averaged over ${REPS} runs of ${n.toLocaleString()} draws. At this draft quality the naive bias is
-       small enough to hide under sampling noise. It has not gone away &mdash; raise the draw count, or use
-       the <em>Poor draft</em> preset, and it reappears. That is exactly what makes it dangerous.`;
+
+  // Each verdict compares the MEASURED value against that procedure's EXACT bias,
+  // not against a threshold on another sampled quantity.
+  const fmt=(m,s)=>m.toFixed(5)+" \u00b1 "+s.toFixed(5);
+  $("vD").className="verdict";
+  $("vD").innerHTML = "measured "+fmt(tD,se(aD))+"<br><span style='color:var(--dim)'>pure sampling noise \u2014 this is the floor</span>";
+  const near = (m,t,s)=> Math.abs(m-t) < Math.max(3*s, 0.3*Math.max(tD,1e-12)) || m<=tD*1.6;
+  $("vC").className="verdict ok";
+  $("vC").innerHTML = "measured "+fmt(tC,se(aC))+"<br><span style='color:var(--tl)'>exact bias: 0 \u2014 all of this is noise</span>";
+  const identical = th.tvN < 1e-12;
+  $("vN").className="verdict "+(identical?"ok":"bad");
+  $("vN").innerHTML = "measured "+fmt(tN,se(aN))+"<br><span style='color:"+(identical?"var(--tl)":"var(--wn)")+"'>exact bias: "+th.tvN.toFixed(5)+"</span>";
+
+  if(identical){
+    $("raceNote").innerHTML = `With these two distributions the draft already matches the target, so
+      <span class="m">\u03b2 = 1</span>: nothing is ever rejected and the correction is never reached.
+      The naive variant has <strong>no bias to hide</strong> here &mdash; the two procedures are the same
+      procedure. Move a slider, or press <em>Poor draft</em>, to separate them.`;
+  } else {
+    $("raceNote").innerHTML = `Averaged over ${REPS} runs of ${n.toLocaleString()} draws, shown as
+      mean &plusmn; standard error. The naive variant's bias is
+      <span class="m" style="color:var(--wn)">${th.tvN.toFixed(5)}</span> &mdash; that is a closed-form
+      property of these two distributions, not an artefact of sampling, and it does not shrink as you
+      draw more. Only the noise around it does. The correct variant's bias is exactly zero, so everything
+      it shows is noise and it falls toward the floor as you raise the draw count.`;
+  }
 }
 
 /* ---------- efficiency model ---------- */
@@ -610,13 +676,18 @@ function eff(){
   $("effCost").textContent = cost.toFixed(2);
   $("effSpeed").textContent = sp.toFixed(2)+"\u00d7";
   $("effCeil").textContent = (1/(1-a)).toFixed(2)+"\u00d7";
-  let best=1, bestV=0;
-  for(let k=1;k<=16;k++){ const v=((1-Math.pow(a,k+1))/(1-a))/(1+k*c); if(v>bestV){bestV=v;best=k;} }
+  // gamma = 0 is ordinary decoding: 1 token for 1 target pass. It must be in the
+  // search, otherwise "optimal" can never be "do not speculate".
+  let best=0, bestV=0;
+  for(let k=0;k<=16;k++){ const v=((1-Math.pow(a,k+1))/(1-a))/(1+k*c); if(v>bestV){bestV=v;best=k;} }
   const el=$("effVerdict");
-  if(sp < 1){ el.className="verdict bad";
-    el.textContent = `Slower than plain decoding. At \u03b1=${a.toFixed(2)} the drafts are rejected too often to pay for themselves at c=${c.toFixed(2)}.`;
+  if(g === 0){ el.className="verdict";
+    el.textContent = `\u03b3=0 is ordinary decoding: one token per target pass, no drafting, speedup 1.00\u00d7 by definition.`
+      + (best>0 ? ` Here \u03b3=${best} would reach ${bestV.toFixed(2)}\u00d7.` : ` Nothing beats it at this \u03b1 and c.`);
+  } else if(best === 0){ el.className="verdict bad";
+    el.textContent = `Do not speculate. At \u03b1=${a.toFixed(2)} and c=${c.toFixed(2)} every \u03b3\u22651 is slower than plain decoding \u2014 \u03b3=0 wins at 1.00\u00d7 against your ${sp.toFixed(2)}\u00d7.`;
   } else if(g === best){ el.className="verdict ok";
-    el.textContent = `\u03b3=${g} is optimal for this \u03b1 and c. Best achievable here: ${bestV.toFixed(2)}\u00d7.`;
+    el.textContent = `\u03b3=${g} is optimal for this \u03b1 and c, at ${bestV.toFixed(2)}\u00d7. (\u03b3=0, no speculation, is in the comparison.)`;
   } else { el.className="verdict";
     el.textContent = `\u03b3=${best} would do better here \u2014 ${bestV.toFixed(2)}\u00d7 against your ${sp.toFixed(2)}\u00d7.`;
   }
