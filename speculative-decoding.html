@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speculative decoding, from the sampling up — AI Engineering Lab</title>
+<meta name="description" content="An interactive walkthrough of why speculative decoding does not change what a language model says — with a proof, a runnable experiment, and controls you can move.">
+<meta name="author" content="Aravinda Lakamapurmath">
+<meta name="theme-color" content="#15181E">
+<link rel="canonical" href="https://aravinda-lakamapurmath.github.io/speculative-decoding.html">
+<link rel="icon" href="data:image/svg%2Bxml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2315181E'/%3E%3Cpath d='M1 7 Q14 11 24 16' stroke='%233D7DFF' stroke-width='1.6' fill='none'/%3E%3Cpath d='M1 16 Q14 16 24 16' stroke='%232FBFA4' stroke-width='2' fill='none'/%3E%3Cpath d='M1 25 Q14 21 24 16' stroke='%233D7DFF' stroke-width='1.6' fill='none'/%3E%3Ccircle cx='24' cy='16' r='3' fill='%232FBFA4'/%3E%3C/svg%3E">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="AI Engineering Lab">
+<meta property="og:title" content="Speculative decoding, from the sampling up">
+<meta property="og:description" content="Why speculative decoding does not change what a language model says — a proof, a runnable experiment, and controls you can move.">
+<meta property="og:url" content="https://aravinda-lakamapurmath.github.io/speculative-decoding.html">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --gr:#15181E; --gr2:#1B1F27; --line:#2A2F3A; --line2:#353B47;
+  --pt:#DCE2EA; --sl:#8E97A5; --dim:#7D8694;
+  --el:#3D7DFF; --tl:#2FBFA4; --wn:#E0A33E;
+  --mono:ui-monospace,"JetBrains Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+:focus-visible{outline:2px solid var(--el);outline-offset:3px}
+.skip{position:absolute;left:-9999px;top:0;background:var(--gr2);color:var(--pt);padding:12px 18px;z-index:99;border:1px solid var(--el)}
+.skip:focus{left:8px;top:8px}
+body{background:var(--gr);color:var(--pt);font-family:var(--sans);line-height:1.65;font-size:16px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+a{color:var(--pt);border-bottom:1px solid var(--line2);text-decoration:none;transition:border-color .15s,color .15s}
+a:hover{border-color:var(--el);color:var(--el)}
+h1,h2,h3{font-weight:500;letter-spacing:-.015em}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.12;margin:18px 0 20px}
+h2{font-size:clamp(23px,3.6vw,31px);line-height:1.2;margin:0 0 14px}
+h3{font-size:18px;margin:0 0 8px}
+p{margin:0 0 16px}
+section{padding:56px 0;border-top:1px solid var(--line)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.lede{font-size:clamp(17px,2.3vw,20px);color:var(--sl);line-height:1.6}
+.m{font-family:var(--mono)}
+nav.top{padding:22px 0;font-size:14px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.panel{background:var(--gr2);border:1px solid var(--line);border-radius:6px;padding:22px;margin:22px 0}
+.lvl{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+  padding:3px 9px;border-radius:3px;border:1px solid var(--line2);color:var(--dim);margin-bottom:12px}
+.lvl.start{color:var(--tl);border-color:#2a5a52}
+.lvl.deep{color:var(--el);border-color:#2a4580}
+.note{font-size:14.5px;color:var(--dim);line-height:1.55}
+code{font-family:var(--mono);font-size:.92em;background:#11141a;border:1px solid var(--line);border-radius:3px;padding:1px 5px}
+pre{font-family:var(--mono);font-size:13.5px;background:#11141a;border:1px solid var(--line);border-radius:5px;
+  padding:16px;overflow-x:auto;line-height:1.6;margin:0 0 16px;color:var(--sl)}
+pre b{color:var(--pt);font-weight:500}
+/* controls */
+.ctl{display:grid;grid-template-columns:62px 1fr 56px;gap:12px;align-items:center;margin-bottom:9px;font-size:14px}
+.ctl label{font-family:var(--mono);color:var(--sl)}
+.ctl output{font-family:var(--mono);color:var(--pt);text-align:right;font-size:13px}
+input[type=range]{width:100%;accent-color:var(--el);height:22px}
+button{font-family:var(--sans);font-size:14px;background:var(--gr);color:var(--pt);border:1px solid var(--line2);
+  border-radius:4px;padding:9px 16px;cursor:pointer;transition:border-color .15s,color .15s}
+button:hover{border-color:var(--el);color:var(--el)}
+button.pri{border-color:var(--el);color:var(--el)}
+button.pri:hover{background:#1a2740}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+/* bars */
+.bars{display:flex;gap:7px;align-items:flex-end;height:148px;margin-top:12px}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.bar .v{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.bar .r{width:100%;border-radius:2px;transition:height .18s}
+.bar .t{font-family:var(--mono);font-size:12px;color:var(--dim)}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.pq{grid-template-columns:1fr 1fr;gap:26px}
+.col h3{font-size:15px;margin-bottom:2px}
+.col .sub{font-size:12.5px;color:var(--dim);min-height:52px;line-height:1.4}
+.verdict{font-family:var(--mono);font-size:13px;margin-top:10px;padding:8px 10px;border-radius:4px;border:1px solid var(--line)}
+.ok{color:var(--tl);border-color:#2a5a52}
+.bad{color:var(--wn);border-color:#5a4722}
+.roll{font-family:var(--mono);font-size:13.5px;line-height:1.75;background:#11141a;border:1px solid var(--line);
+  border-radius:5px;padding:14px;margin-top:14px;min-height:124px}
+.roll .a{color:var(--tl)} .roll .r{color:var(--wn)} .roll .k{color:var(--dim)}
+table{width:100%;border-collapse:collapse;font-size:14.5px;margin:0 0 16px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--mono);font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);font-weight:400}
+.big{font-family:var(--mono);font-size:27px;color:var(--el);line-height:1.2}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:18px 0}
+.stat .l{font-size:12.5px;color:var(--dim);margin-top:3px;line-height:1.35}
+details{border:1px solid var(--line);border-radius:5px;padding:14px 16px;margin-bottom:10px;background:var(--gr2)}
+details summary{cursor:pointer;font-size:15.5px;color:var(--pt);list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"?";font-family:var(--mono);color:var(--el);margin-right:10px}
+details[open] summary{margin-bottom:10px;color:var(--el)}
+details .ans{font-size:15px;color:var(--sl);border-top:1px solid var(--line);padding-top:10px}
+footer{padding:44px 0 60px;border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}
+@media(max-width:700px){
+  .cols,.pq{grid-template-columns:1fr;gap:26px}
+  .stat{grid-template-columns:1fr;gap:12px}
+  .bars{height:132px}
+  .ctl{grid-template-columns:52px 1fr 50px}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="wrap">
+<nav class="top"><a href="./">&larr; AI Engineering Lab</a><span class="note">Experiment 01</span></nav>
+</div>
+
+<main id="main">
+<div class="wrap">
+  <div class="eyebrow">Inference optimization &middot; interactive</div>
+  <h1>Speculative decoding,<br>from the sampling up</h1>
+  <p class="lede">A small model guesses the next few tokens. A big model checks them in one pass.
+  It sounds like it must cost you something in quality. It does not &mdash; and the reason is one
+  line of the algorithm that most explanations skip. Everything below is live: move the controls.</p>
+</div>
+
+<!-- ============================================ PART 1 -->
+<section><div class="wrap">
+  <span class="lvl start">Start here</span>
+  <h2>1 &middot; Two models that disagree</h2>
+  <p>A language model does not pick <em>the</em> next token. It produces a probability for every token
+  in its vocabulary, and one is sampled from that distribution. Call the big model's distribution
+  <span class="m" style="color:var(--el)">p</span> and the small draft model's
+  <span class="m" style="color:var(--sl)">q</span>.</p>
+  <p>The draft is cheap, so we let it guess. But it is a different model, so it wants different things.
+  The question speculative decoding has to answer is: <strong>when the draft proposes a token, on what
+  grounds do we keep it &mdash; and what do we do when we throw it away?</strong></p>
+
+  <div class="panel">
+    <div class="eyebrow" style="margin-bottom:14px">Set the two distributions</div>
+    <div class="cols pq">
+      <div><h3 style="color:var(--el)">Target &nbsp;p</h3><div id="pCtl"></div></div>
+      <div><h3 style="color:var(--sl)">Draft &nbsp;q</h3><div id="qCtl"></div></div>
+    </div>
+    <div class="btns">
+      <button onclick="preset('similar')">Good draft</button>
+      <button onclick="preset('poor')">Poor draft</button>
+      <button onclick="preset('identical')">Identical</button>
+      <button onclick="preset('blind')">Draft misses a token</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="cols">
+      <div class="col">
+        <h3 style="color:var(--sl)">q &mdash; what gets proposed</h3>
+        <div class="sub">The draft model's distribution. Cheap to produce.</div>
+        <div class="bars" id="barsQ"></div>
+      </div>
+      <div class="col">
+        <h3 style="color:var(--tl)">the correction</h3>
+        <div class="sub">Used only on rejection: max(0,&nbsp;p&minus;q), renormalised. Note how many bars are empty.</div>
+        <div class="bars" id="barsR"></div>
+      </div>
+      <div class="col">
+        <h3 style="color:var(--el)">p &mdash; what comes out</h3>
+        <div class="sub">The target's own distribution. This is what the procedure must reproduce.</div>
+        <div class="bars" id="barsP"></div>
+      </div>
+    </div>
+    <div class="stat" style="margin-bottom:0">
+      <div><div class="big" id="accRate">&mdash;</div><div class="l">acceptance rate &mdash; equals the overlap &Sigma;&thinsp;min(p,&thinsp;q)</div></div>
+      <div><div class="big" id="rejRate">&mdash;</div><div class="l">rejection rate &mdash; how often the correction is used</div></div>
+      <div><div class="big" id="maxErr">&mdash;</div><div class="l">largest gap between output and p, computed exactly</div></div>
+    </div>
+  </div>
+
+  <h3 style="margin-top:28px">Watch individual decisions</h3>
+  <p class="note" style="margin-bottom:0">Each line is one drafted token: what <span class="m">q</span> proposed,
+  the random number drawn, the threshold <span class="m">min(1, p/q)</span> it was tested against, and what
+  was finally emitted.</p>
+  <div class="roll" id="roll"></div>
+  <div class="btns"><button class="pri" onclick="step(1)">Draft one token</button>
+    <button onclick="step(12)">Draft twelve</button>
+    <button onclick="document.getElementById('roll').innerHTML=''">Clear</button></div>
+</div></section>
+
+<!-- ============================================ PART 2 -->
+<section><div class="wrap">
+  <span class="lvl start">Start here</span>
+  <h2>2 &middot; Does it change what the model says?</h2>
+  <p>This is the claim worth testing, so test it. Three procedures run against the
+  <em>same</em> target distribution you set above:</p>
+  <ul class="note" style="margin:0 0 18px 20px;line-height:1.9">
+    <li><strong style="color:var(--pt)">Direct</strong> &mdash; ignore the draft, sample straight from p. The honest baseline.</li>
+    <li><strong style="color:var(--pt)">Speculative, correct</strong> &mdash; on rejection, sample the residual max(0, p&minus;q).</li>
+    <li><strong style="color:var(--pt)">Speculative, naive</strong> &mdash; on rejection, just sample p. Looks harmless. Is not.</li>
+  </ul>
+  <p>Total variation distance measures how far each result sits from p. Direct sampling is not at
+  zero either &mdash; finite samples wobble &mdash; so <strong>direct is the floor</strong>, and the
+  question is only whether the other two sit on it.</p>
+
+  <div class="panel">
+    <div class="ctl"><label for="nDraws">draws</label>
+      <input type="range" id="nDraws" min="3" max="6" step="1" value="5" oninput="raceLabel()">
+      <output id="nDrawsOut">100k</output></div>
+    <div class="btns" style="margin-top:4px"><button class="pri" onclick="race()">Run all three</button></div>
+    <div class="cols" style="margin-top:20px">
+      <div class="col"><h3>Direct</h3><div class="sub">sampled from p</div>
+        <div class="bars" id="barsD"></div><div class="verdict" id="vD">&mdash;</div></div>
+      <div class="col"><h3 style="color:var(--tl)">Speculative, correct</h3><div class="sub">residual on rejection</div>
+        <div class="bars" id="barsC"></div><div class="verdict" id="vC">&mdash;</div></div>
+      <div class="col"><h3 style="color:var(--wn)">Speculative, naive</h3><div class="sub">p on rejection</div>
+        <div class="bars" id="barsN"></div><div class="verdict" id="vN">&mdash;</div></div>
+    </div>
+    <p class="note" id="raceNote" style="margin:18px 0 0">Run it, then raise the draw count and run again.
+    Watch which two numbers fall together and which one stops falling.</p>
+  </div>
+
+  <div class="panel" style="border-color:#5a4722">
+    <div class="eyebrow" style="color:var(--wn);margin-bottom:10px">What to take from this</div>
+    <p class="note" style="margin-bottom:0">The naive bias does not shrink as you sample more &mdash; only the
+    floor does. That is the signature of a <em>bias</em> rather than noise, and it is why this
+    class of bug survives review: with a real vocabulary and real text, the output of the naive
+    version is fluent, plausible, and quietly not the distribution you are paying to serve. No
+    exception is raised. The ratio between the two is not a fixed number &mdash; it depends on how
+    many samples you drew and how good the draft is. The absolute distance is the honest figure.</p>
+  </div>
+</div></section>
+
+<!-- ============================================ PART 3 -->
+<section><div class="wrap">
+  <span class="lvl deep">Going deeper</span>
+  <h2>3 &middot; Why it is exact, in four lines</h2>
+  <p>The experiment above cannot prove exactness &mdash; sampling never proves a distributional
+  identity, it only fails to contradict one. The proof is short enough to read, so here it is.</p>
+
+  <p>Write <span class="m">&beta; = &Sigma;<sub>x</sub> min(p(x), q(x))</span> for the acceptance
+  probability, and let the residual be
+  <span class="m">r(x) = max(0, p(x)&minus;q(x)) / Z</span> with
+  <span class="m">Z = &Sigma;<sub>x</sub> max(0, p(x)&minus;q(x))</span>.</p>
+
+  <pre><b>Step 1.</b>  Z = &Sigma; max(0, p&minus;q)
+          = &Sigma; [ p &minus; min(p, q) ]     since max(0,a&minus;b) = a &minus; min(a,b)
+          = 1 &minus; &beta;                      because &Sigma;p = 1
+
+<b>Step 2.</b>  P(output = x)
+          = P(draft proposes x, and it is accepted) + P(reject) &middot; r(x)
+          = q(x) &middot; min(1, p(x)/q(x))  +  (1&minus;&beta;) &middot; max(0, p(x)&minus;q(x)) / Z
+
+<b>Step 3.</b>  The first term is min(q(x), p(x)). The second simplifies, because
+          Z = 1&minus;&beta; from Step 1, so the factor (1&minus;&beta;)/Z is exactly 1:
+
+          P(output = x) = min(p(x), q(x)) + max(0, p(x) &minus; q(x))
+
+<b>Step 4.</b>  Split on the two cases:
+          p(x) &le; q(x):  min = p(x),  max(0, p&minus;q) = 0        &rarr; p(x)
+          p(x) &gt; q(x):  min = q(x),  max(0, p&minus;q) = p&minus;q   &rarr; p(x)
+
+          Either way the result is p(x), for every token.          &#9632;</pre>
+
+  <p>Step 3 is the whole thing. The rejection probability and the residual's normalising constant
+  are <em>the same quantity</em>, so they cancel. That is not a coincidence to be memorised &mdash;
+  it is the reason the residual is the right thing to sample. The mass the draft failed to cover is
+  exactly the mass that rejection frees up.</p>
+
+  <div class="panel">
+    <div class="eyebrow" style="margin-bottom:10px">Two edge cases the proof already covers</div>
+    <p class="note" style="margin-bottom:8px"><strong style="color:var(--pt)">The draft never proposes a token the target wants.</strong>
+    If <span class="m">q(x)=0</span> but <span class="m">p(x)&gt;0</span>, that token can never be
+    accepted &mdash; it is never drafted. It still comes out at exactly <span class="m">p(x)</span>, carried
+    entirely by the residual. Try <em>&ldquo;Draft misses a token&rdquo;</em> in part 1 and watch the
+    correction bar do that work.</p>
+    <p class="note" style="margin-bottom:0"><strong style="color:var(--pt)">The two models agree exactly.</strong>
+    Then <span class="m">&beta;=1</span>, <span class="m">Z=0</span>, and the residual is undefined &mdash;
+    but it is also never reached, since nothing is ever rejected. Implementations still have to
+    guard that division.</p>
+  </div>
+
+  <p class="note">This is the argument given as Theorem 1, &ldquo;Modified Rejection Sampling recovers
+  the target distribution&rdquo;, in Chen et&nbsp;al. (2023), and in Leviathan et&nbsp;al. (2023), which
+  states it for the general case including the multi-token setting.</p>
+</div></section>
+
+<!-- ============================================ PART 4 -->
+<section><div class="wrap">
+  <span class="lvl deep">Going deeper</span>
+  <h2>4 &middot; What it actually buys you</h2>
+  <p>Exactness settles the quality question and says nothing about speed. Speed comes from drafting
+  several tokens at once &mdash; <span class="m">&gamma;</span> of them &mdash; and verifying them all in a
+  single target forward pass. The model below is the standard one. <strong>It is a model, with
+  assumptions, and they are listed underneath.</strong></p>
+
+  <div class="panel">
+    <div class="ctl"><label for="alpha">&alpha;</label>
+      <input type="range" id="alpha" min="0.05" max="0.98" step="0.01" value="0.75" oninput="eff()">
+      <output id="alphaOut">0.75</output></div>
+    <div class="ctl"><label for="gamma">&gamma;</label>
+      <input type="range" id="gamma" min="1" max="16" step="1" value="4" oninput="eff()">
+      <output id="gammaOut">4</output></div>
+    <div class="ctl"><label for="cost">c</label>
+      <input type="range" id="cost" min="0.01" max="0.6" step="0.01" value="0.15" oninput="eff()">
+      <output id="costOut">0.15</output></div>
+    <p class="note" style="margin:4px 0 0">
+      <span class="m">&alpha;</span> acceptance rate per drafted token &middot;
+      <span class="m">&gamma;</span> tokens drafted per pass &middot;
+      <span class="m">c</span> cost of one draft pass as a fraction of one target pass</p>
+
+    <div class="stat">
+      <div><div class="big" id="effTok">&mdash;</div><div class="l">expected tokens per verification pass<br>(1&minus;&alpha;<sup>&gamma;+1</sup>)/(1&minus;&alpha;)</div></div>
+      <div><div class="big" id="effCost">&mdash;</div><div class="l">cost per pass, in target-pass units<br>1 + &gamma;c</div></div>
+      <div><div class="big" id="effSpeed">&mdash;</div><div class="l">resulting speedup over plain decoding</div></div>
+    </div>
+    <div class="verdict" id="effVerdict">&mdash;</div>
+    <p class="note" style="margin:14px 0 0">Ceiling at this acceptance rate, with unlimited &gamma; and free
+    drafting: <span class="m" id="effCeil">&mdash;</span>. Raising &gamma; past the optimum costs you
+    throughput, because you pay for every draft and keep only the ones before the first rejection.</p>
+  </div>
+
+  <h3 style="margin-top:30px">Two different things, often run together</h3>
+  <p>The first number above is a <strong>mathematical expectation</strong>. The third is a
+  <strong>hardware claim</strong>. They are frequently quoted as one thing, and they fail for
+  entirely different reasons &mdash; so they are worth separating before either is trusted.</p>
+
+  <h3 style="margin-top:24px">Layer 1 &mdash; the expected token count</h3>
+  <p class="note" style="margin-bottom:12px">
+    <span class="m" style="color:var(--el)">(1&minus;&alpha;<sup>&gamma;+1</sup>)/(1&minus;&alpha;)</span>
+    is a statement about a sequence of Bernoulli trials. No hardware appears in it, and no hardware
+    fact can make it wrong. What can make it wrong is the probabilistic model it rests on.</p>
+  <table>
+    <tr><th style="width:34%">Assumption</th><th>Where it breaks</th></tr>
+    <tr><td>Acceptance is i.i.d. Bernoulli(&alpha;) at every draft position</td>
+        <td>It is not. Once the draft diverges, later draft tokens are conditioned on a prefix the
+        target would not have written, so acceptance degrades along the draft. Independence fails,
+        and the formula is therefore an <em>optimistic</em> bound on the token count.</td></tr>
+    <tr><td>&alpha; is a single constant</td>
+        <td>Acceptance varies by context &mdash; boilerplate and repeated structure accept far more
+        readily than genuinely uncertain tokens. A single &alpha; is an average over a workload,
+        not a property of the model pair.</td></tr>
+    <tr><td>Exactly one bonus token per pass</td>
+        <td>The <span class="m">+1</span> assumes the target's pass yields a free token from its own
+        verified distribution at the first rejected position (or after the last accepted one). That
+        requires computing logits at all &gamma;+1 positions, which is a property of the
+        implementation, not a given.</td></tr>
+  </table>
+
+  <h3 style="margin-top:24px">Layer 2 &mdash; turning tokens into time</h3>
+  <p class="note" style="margin-bottom:12px">Only here does hardware enter. Every row below affects
+  <em>latency and throughput</em>; none of them changes the expected token count above.</p>
+  <table>
+    <tr><th style="width:34%">Assumption</th><th>Where it breaks</th></tr>
+    <tr><td>Verifying &gamma;+1 positions costs one target forward pass</td>
+        <td>Holds while that pass is memory-bandwidth-bound &mdash; the low-batch regime, where the
+        weights dominate the transfer and extra positions ride along nearly free. At high batch the
+        pass becomes compute-bound and the extra positions stop being free. NVIDIA states the
+        consequence for TensorRT-LLM directly: speedups are only observable at low batch sizes.
+        Note that none of this alters how many tokens you expect to keep &mdash; only what they
+        cost you.</td></tr>
+    <tr><td>Draft cost is a fixed fraction c of the target</td>
+        <td>Collapses genuinely different drafting methods into one number. An n-gram or
+        prompt-lookup drafter has near-zero c and no weights; an EAGLE-style head reuses the
+        target's own features; a separate draft model pays a full forward pass.</td></tr>
+    <tr><td>Tokens per pass is the quantity you care about</td>
+        <td>It is a throughput proxy. It is not latency, and it ignores the KV-cache and scheduling
+        overhead that drafting adds.</td></tr>
+  </table>
+  <p class="note">Neither layer touches the exactness result in part 3. Correctness is a property of
+  the sampling rule alone &mdash; it holds at any batch size, on any hardware, with any drafter.</p>
+</div></section>
+
+<!-- ============================================ PART 5 -->
+<section><div class="wrap">
+  <span class="lvl deep">Going deeper</span>
+  <h2>5 &middot; What this means for a real serving stack</h2>
+  <p>Three things are worth knowing before reaching for this in production. The third is the least
+  widely known, and the most consequential.</p>
+  <p><strong>It is opt-in everywhere.</strong> vLLM, SGLang and TensorRT-LLM all support speculative
+  decoding and none of them turn it on by itself. vLLM takes a <code>speculative_config</code> object,
+  SGLang takes <code>--speculative-algorithm</code> (which defaults to null), and TensorRT-LLM takes a
+  <code>speculative_config</code> on the <code>LLM</code> constructor. If you did not configure it,
+  you are not using it.</p>
+  <p><strong>The acceptance rate is the whole ballgame.</strong> Part 1 showed acceptance equals
+  &Sigma;&thinsp;min(p,&thinsp;q) &mdash; the overlap of the two distributions. Not the draft's
+  parameter count, not its loss. A small model that agrees with the target often beats a larger one
+  that is better in isolation, and this is why draft models are trained against a specific target.</p>
+  <p><strong>Exactness is a configuration choice, not a given.</strong> These stacks ship
+  distribution-preserving verifiers <em>and</em> deliberately relaxed ones, because relaxing
+  acceptance buys speed. vLLM documents its sampling as theoretically lossless up to hardware
+  numerics, then warns that this holds for the standard rejection sampler and that its FLy
+  verification is not distribution preserving. TensorRT-LLM's auto decoding config carries
+  <code>use_rejection_sampling = False</code> as its default and offers a relaxed acceptance mode
+  for reasoning models. So the honest statement is not &ldquo;speculative decoding is lossless.&rdquo;
+  It is: <strong>the rejection-sampling rule is provably exact, and whether your deployment is exact
+  depends on which verifier you selected.</strong> That is a question worth being able to answer
+  about your own stack.</p>
+</div></section>
+
+<!-- ============================================ PART 6 -->
+<section><div class="wrap">
+  <span class="lvl start">Check yourself</span>
+  <h2>6 &middot; Four questions</h2>
+  <p class="note" style="margin-bottom:20px">Answer before opening. If one of these is uncomfortable,
+  the relevant part is linked in the answer.</p>
+
+  <details><summary>A draft model is made twice as large and its validation loss improves. Must speculative decoding get faster?</summary>
+  <div class="ans">No, and it may get slower. Throughput depends on the acceptance rate, which is the
+  <em>overlap</em> &Sigma;&thinsp;min(p,&thinsp;q) between draft and target &mdash; not on the draft's quality
+  in isolation. A better standalone model that agrees with this particular target less often will
+  accept less. Meanwhile doubling its size raises c, so every draft pass costs more. Both terms in
+  part 4's speedup move the wrong way.</div></details>
+
+  <details><summary>On rejection, why not just sample from p? It is the distribution we want.</summary>
+  <div class="ans">Because the accepted tokens are not drawn from p &mdash; they are drawn from q and
+  survived a filter, which leaves them distributed as min(p,&thinsp;q), renormalised. That first
+  component is already biased toward wherever q was too eager. Sampling p on rejection adds an
+  unbiased piece to a biased one and leaves the total biased. The residual max(0, p&minus;q) is
+  precisely the correction that makes the two components sum to p &mdash; see Step 3 of the proof,
+  where the rejection probability and the residual's normaliser cancel.</div></details>
+
+  <details><summary>Your experiment shows speculative and direct sampling at the same total variation distance. Does that prove the algorithm is exact?</summary>
+  <div class="ans">No. Agreement between two sampled estimates is consistent with exactness, and
+  would also be consistent with a bias far smaller than the sampling noise at that draw count. The
+  experiment can only fail to detect a discrepancy. What establishes exactness is the proof in part 3;
+  the experiment's real job is checking that the <em>implementation</em> matches the proof &mdash;
+  which is a different and still useful thing, since the naive variant is caught immediately.</div></details>
+
+  <details><summary>Why does raising &gamma; eventually make things worse?</summary>
+  <div class="ans">Cost grows linearly in &gamma; &mdash; you pay 1 + &gamma;c per pass whether or not the
+  drafts survive. Return grows as (1&minus;&alpha;<sup>&gamma;+1</sup>)/(1&minus;&alpha;), which saturates at
+  1/(1&minus;&alpha;) because everything after the first rejection is discarded. Past the point where
+  the marginal draft's survival probability &alpha;<sup>&gamma;</sup> no longer pays for its cost c, each
+  extra draft is pure loss. Move the &gamma; slider in part 4 at a low &alpha; to watch the speedup
+  turn over.</div></details>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Reproduce this</h2>
+  <p>Two scripts, numpy only, no GPU and no model download. The first checks the four claims;
+  the second measures how the naive bias scales as the draft improves, which is what stops the
+  headline ratio from being quoted as a universal constant.</p>
+  <pre>python3 verify_speculative.py     <b># four claims, ~7s</b>
+python3 bias_scaling.py           <b># bias vs draft quality</b></pre>
+  <p class="note">Note that the two numpy versions this was run under diverge in <code>dirichlet</code>
+  sampling for &alpha;&nbsp;&ne;&nbsp;1, so the randomly drawn distributions differ between machines while
+  the conclusions do not. That is left unpinned on purpose &mdash; a result that survives two unrelated
+  sets of inputs is worth more than one that is reproducible only to the bit.</p>
+
+  <h3 style="margin-top:28px">Sources</h3>
+  <ul class="note" style="margin-left:20px;line-height:2">
+    <li>Leviathan, Kalman &amp; Matias. <a href="https://arxiv.org/abs/2211.17192">Fast Inference from Transformers via Speculative Decoding</a>. ICML 2023.</li>
+    <li>Chen, Borgeaud, Irving, Lespiau, Sifre &amp; Jumper. <a href="https://arxiv.org/abs/2302.01318">Accelerating Large Language Model Decoding with Speculative Sampling</a>. 2023. Theorem 1.</li>
+    <li><a href="https://docs.vllm.ai/en/latest/features/speculative_decoding/">vLLM &mdash; Speculative Decoding</a>.</li>
+    <li><a href="https://docs.sglang.ai/advanced_features/speculative_decoding.html">SGLang &mdash; Speculative Decoding</a>.</li>
+    <li><a href="https://nvidia.github.io/TensorRT-LLM/latest/features/speculative-decoding.html">TensorRT-LLM &mdash; Speculative Decoding</a>.</li>
+  </ul>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  Aravinda Lakamapurmath &middot; <a href="./">AI Engineering Lab</a> &middot;
+  <a href="https://github.com/aravinda-lakamapurmath">GitHub</a><br>
+  <span style="color:var(--line2)">Every number on this page is computed in your browser as you move the controls.</span>
+</div></footer>
+
+<script>
+"use strict";
+const TOK = ["A","B","C","D","E"], V = 5;
+let P = [30,24,20,14,12], Q = [16,34,12,26,12];
+
+const $ = id => document.getElementById(id);
+const norm = w => { const s = w.reduce((a,b)=>a+b,0); return w.map(x=>x/s); };
+
+function sliders(host, arr, which){
+  host.innerHTML = "";
+  arr.forEach((v,i)=>{
+    const row = document.createElement("div"); row.className = "ctl";
+    row.innerHTML = `<label for="${which}${i}">${TOK[i]}</label>`+
+      `<input type="range" id="${which}${i}" min="0" max="60" step="1" value="${v}">`+
+      `<output id="${which}${i}o">${v}</output>`;
+    host.appendChild(row);
+    row.querySelector("input").addEventListener("input", e=>{
+      arr[i] = +e.target.value; $(which+i+"o").textContent = e.target.value; redraw();
+    });
+  });
+}
+function syncSliders(){
+  P.forEach((v,i)=>{ const el=$("p"+i); if(el){el.value=v; $("p"+i+"o").textContent=v;} });
+  Q.forEach((v,i)=>{ const el=$("q"+i); if(el){el.value=v; $("q"+i+"o").textContent=v;} });
+}
+
+function residual(p,q){
+  const r = p.map((v,i)=>Math.max(0, v-q[i]));
+  const z = r.reduce((a,b)=>a+b,0);
+  return z > 0 ? r.map(v=>v/z) : p.map(()=>0);
+}
+function drawBars(host, vals, colour, scale){
+  const mx = scale || Math.max(...vals, 0.01);
+  host.innerHTML = vals.map((v,i)=>{
+    const zero = v < 1e-9, h = Math.max(2, Math.round(100*v/mx));
+    return `<div class="bar"><span class="v" style="${zero?'color:var(--line2)':''}">${zero?"&mdash;":v.toFixed(2)}</span>`+
+      `<span class="r" style="height:${h}px;background:${zero?'var(--line)':colour}"></span>`+
+      `<span class="t">${TOK[i]}</span></div>`;
+  }).join("");
+}
+
+function redraw(){
+  const p = norm(P), q = norm(Q), r = residual(p,q);
+  const beta = p.reduce((a,v,i)=>a+Math.min(v,q[i]),0);
+  const scale = Math.max(...p, ...q, ...r);
+  drawBars($("barsQ"), q, "var(--sl)", scale);
+  drawBars($("barsR"), r, "var(--tl)", scale);
+  drawBars($("barsP"), p, "var(--el)", scale);
+  $("accRate").textContent = (100*beta).toFixed(1)+"%";
+  $("rejRate").textContent = (100*(1-beta)).toFixed(1)+"%";
+  // exact output distribution of the correct procedure
+  const out = p.map((v,i)=> Math.min(v,q[i]) + Math.max(0, v-q[i]));
+  const err = Math.max(...out.map((v,i)=>Math.abs(v-p[i])));
+  $("maxErr").textContent = err < 1e-12 ? "0" : err.toExponential(1);
+  $("maxErr").style.color = err < 1e-12 ? "var(--tl)" : "var(--wn)";
+}
+
+function preset(kind){
+  if(kind==="similar"){  P=[30,24,20,14,12]; Q=[27,26,19,16,12]; }
+  if(kind==="poor"){     P=[42,10,28,8,12];  Q=[9,38,7,34,12];  }
+  if(kind==="identical"){P=[30,24,20,14,12]; Q=[30,24,20,14,12];}
+  if(kind==="blind"){    P=[30,24,20,14,12]; Q=[34,28,0,22,16]; }
+  syncSliders(); redraw();
+}
+
+/* ---------- single-token roll ---------- */
+function drawOne(p,q,r){
+  const u0 = Math.random(); let c=0, x=V-1;
+  for(let i=0;i<V;i++){ c+=q[i]; if(u0<c){x=i;break;} }
+  const thr = Math.min(1, p[x]/q[x]), u = Math.random();
+  if(u < thr) return {x, u, thr, acc:true, out:x};
+  let c2=0, y=V-1; const u2=Math.random();
+  for(let i=0;i<V;i++){ c2+=r[i]; if(u2<c2){y=i;break;} }
+  return {x, u, thr, acc:false, out:y};
+}
+function step(n){
+  const p=norm(P), q=norm(Q), r=residual(p,q), host=$("roll");
+  for(let k=0;k<n;k++){
+    const d = drawOne(p,q,r);
+    const line = document.createElement("div");
+    if(d.acc) line.innerHTML = `<span class="k">draft</span> ${TOK[d.x]} &nbsp;`+
+      `<span class="k">u=</span>${d.u.toFixed(3)} <span class="k">&lt; min(1,p/q)=</span>${d.thr.toFixed(3)} &nbsp;`+
+      `<span class="a">&rarr; accept ${TOK[d.out]}</span>`;
+    else line.innerHTML = `<span class="k">draft</span> ${TOK[d.x]} &nbsp;`+
+      `<span class="k">u=</span>${d.u.toFixed(3)} <span class="k">&ge; min(1,p/q)=</span>${d.thr.toFixed(3)} &nbsp;`+
+      `<span class="r">&rarr; reject, residual gives ${TOK[d.out]}</span>`;
+    host.appendChild(line);
+  }
+  while(host.children.length > 7) host.removeChild(host.firstChild);
+}
+
+/* ---------- three-way race ---------- */
+function raceLabel(){
+  const n = Math.pow(10, +$("nDraws").value);
+  $("nDrawsOut").textContent = n >= 1000 ? (n/1000)+"k" : n;
+}
+function sampleFrom(dist){
+  const u = Math.random(); let c=0, last=0;
+  for(let i=0;i<V;i++){ if(dist[i]>0) last=i; c+=dist[i]; if(u<c) return i; }
+  return last;   // float-rounding fallback: never a zero-probability token
+}
+function tv(counts,n,p){
+  let s=0; for(let i=0;i<V;i++) s += Math.abs(counts[i]/n - p[i]);
+  return s/2;
+}
+function race(){
+  const p=norm(P), q=norm(Q), r=residual(p,q);
+  const n = Math.pow(10, +$("nDraws").value);
+  const cD=new Array(V).fill(0), cC=new Array(V).fill(0), cN=new Array(V).fill(0);
+  for(let k=0;k<n;k++){
+    cD[sampleFrom(p)]++;
+    const x = sampleFrom(q), thr = Math.min(1, p[x]/q[x]);
+    if(Math.random() < thr){ cC[x]++; } else { cC[sampleFrom(r)]++; }
+    const x2 = sampleFrom(q), thr2 = Math.min(1, p[x2]/q[x2]);
+    if(Math.random() < thr2){ cN[x2]++; } else { cN[sampleFrom(p)]++; }
+  }
+  const scale = Math.max(...p)*1.25;
+  drawBars($("barsD"), cD.map(v=>v/n), "var(--sl)", scale);
+  drawBars($("barsC"), cC.map(v=>v/n), "var(--tl)", scale);
+  drawBars($("barsN"), cN.map(v=>v/n), "var(--wn)", scale);
+  const tD=tv(cD,n,p), tC=tv(cC,n,p), tN=tv(cN,n,p);
+  $("vD").textContent = "TV = "+tD.toFixed(5); $("vD").className="verdict";
+  $("vC").textContent = "TV = "+tC.toFixed(5);
+  $("vC").className = "verdict " + (tC < 3*Math.max(tD,1e-9) ? "ok":"bad");
+  $("vN").textContent = "TV = "+tN.toFixed(5);
+  $("vN").className = "verdict " + (tN < 3*Math.max(tD,1e-9) ? "ok":"bad");
+  const ratio = tN / Math.max(tD, 1e-12);
+  $("raceNote").innerHTML = tN > 3*tD
+    ? `The naive variant sits <span class="m" style="color:var(--wn)">${ratio.toFixed(0)}&times;</span> the floor at
+       ${n.toLocaleString()} draws &mdash; but that multiple is not a property of the algorithm. Raise the draws
+       and it grows, because the floor falls while the bias does not. The absolute distance
+       <span class="m">${tN.toFixed(4)}</span> is the figure that transfers.`
+    : `At this draft quality the naive bias is small enough to hide under sampling noise at
+       ${n.toLocaleString()} draws. It has not gone away &mdash; raise the draw count, or make the draft
+       worse, and it reappears. That is exactly what makes it dangerous.`;
+}
+
+/* ---------- efficiency model ---------- */
+function eff(){
+  const a = +$("alpha").value, g = +$("gamma").value, c = +$("cost").value;
+  $("alphaOut").textContent = a.toFixed(2);
+  $("gammaOut").textContent = g;
+  $("costOut").textContent = c.toFixed(2);
+  const tok = (1 - Math.pow(a, g+1))/(1-a), cost = 1 + g*c, sp = tok/cost;
+  $("effTok").textContent = tok.toFixed(2);
+  $("effCost").textContent = cost.toFixed(2);
+  $("effSpeed").textContent = sp.toFixed(2)+"\u00d7";
+  $("effCeil").textContent = (1/(1-a)).toFixed(2)+"\u00d7";
+  let best=1, bestV=0;
+  for(let k=1;k<=16;k++){ const v=((1-Math.pow(a,k+1))/(1-a))/(1+k*c); if(v>bestV){bestV=v;best=k;} }
+  const el=$("effVerdict");
+  if(sp < 1){ el.className="verdict bad";
+    el.textContent = `Slower than plain decoding. At \u03b1=${a.toFixed(2)} the drafts are rejected too often to pay for themselves at c=${c.toFixed(2)}.`;
+  } else if(g === best){ el.className="verdict ok";
+    el.textContent = `\u03b3=${g} is optimal for this \u03b1 and c. Best achievable here: ${bestV.toFixed(2)}\u00d7.`;
+  } else { el.className="verdict";
+    el.textContent = `\u03b3=${best} would do better here \u2014 ${bestV.toFixed(2)}\u00d7 against your ${sp.toFixed(2)}\u00d7.`;
+  }
+}
+
+sliders($("pCtl"), P, "p");
+sliders($("qCtl"), Q, "q");
+redraw(); raceLabel(); eff(); step(4);
+</script>
+</body>
+</html>
