@@ -189,7 +189,9 @@ footer{padding:44px 0 60px;border-top:1px solid var(--line);color:var(--dim);fon
   </ul>
   <p>Total variation distance measures how far each result sits from p. Direct sampling is not at
   zero either &mdash; finite samples wobble &mdash; so <strong>direct is the floor</strong>, and the
-  question is only whether the other two sit on it.</p>
+  question is only whether the other two sit on it. A single TV estimate is itself noisy, so each
+  figure below is averaged over five independent runs; otherwise the comparison flickers on
+  sampling luck rather than on anything real.</p>
 
   <div class="panel">
     <div class="ctl"><label for="nDraws">draws</label>
@@ -197,7 +199,7 @@ footer{padding:44px 0 60px;border-top:1px solid var(--line);color:var(--dim);fon
       <output id="nDrawsOut">100k</output></div>
     <div class="btns" style="margin-top:4px"><button class="pri" onclick="race()">Run all three</button></div>
     <div class="cols" style="margin-top:20px">
-      <div class="col"><h3>Direct</h3><div class="sub">sampled from p</div>
+      <div class="col"><h3>Direct</h3><div class="sub">sampled from p &mdash; the floor</div>
         <div class="bars" id="barsD"></div><div class="verdict" id="vD">&mdash;</div></div>
       <div class="col"><h3 style="color:var(--tl)">Speculative, correct</h3><div class="sub">residual on rejection</div>
         <div class="bars" id="barsC"></div><div class="verdict" id="vC">&mdash;</div></div>
@@ -561,33 +563,40 @@ function tv(counts,n,p){
 function race(){
   const p=norm(P), q=norm(Q), r=residual(p,q);
   const n = Math.pow(10, +$("nDraws").value);
-  const cD=new Array(V).fill(0), cC=new Array(V).fill(0), cN=new Array(V).fill(0);
-  for(let k=0;k<n;k++){
-    cD[sampleFrom(p)]++;
-    const x = sampleFrom(q), thr = Math.min(1, p[x]/q[x]);
-    if(Math.random() < thr){ cC[x]++; } else { cC[sampleFrom(r)]++; }
-    const x2 = sampleFrom(q), thr2 = Math.min(1, p[x2]/q[x2]);
-    if(Math.random() < thr2){ cN[x2]++; } else { cN[sampleFrom(p)]++; }
+  const REPS = 5;   // a single TV estimate is noisy; average several independent runs
+  let sD=0,sC=0,sN=0, lD=null,lC=null,lN=null;
+  for(let rep=0; rep<REPS; rep++){
+    const cD=new Array(V).fill(0), cC=new Array(V).fill(0), cN=new Array(V).fill(0);
+    for(let k=0;k<n;k++){
+      cD[sampleFrom(p)]++;
+      const x = sampleFrom(q), thr = Math.min(1, p[x]/q[x]);
+      if(Math.random() < thr){ cC[x]++; } else { cC[sampleFrom(r)]++; }
+      const x2 = sampleFrom(q), thr2 = Math.min(1, p[x2]/q[x2]);
+      if(Math.random() < thr2){ cN[x2]++; } else { cN[sampleFrom(p)]++; }
+    }
+    sD+=tv(cD,n,p); sC+=tv(cC,n,p); sN+=tv(cN,n,p);
+    lD=cD; lC=cC; lN=cN;
   }
+  const tD=sD/REPS, tC=sC/REPS, tN=sN/REPS;
   const scale = Math.max(...p)*1.25;
-  drawBars($("barsD"), cD.map(v=>v/n), "var(--sl)", scale);
-  drawBars($("barsC"), cC.map(v=>v/n), "var(--tl)", scale);
-  drawBars($("barsN"), cN.map(v=>v/n), "var(--wn)", scale);
-  const tD=tv(cD,n,p), tC=tv(cC,n,p), tN=tv(cN,n,p);
-  $("vD").textContent = "TV = "+tD.toFixed(5); $("vD").className="verdict";
-  $("vC").textContent = "TV = "+tC.toFixed(5);
-  $("vC").className = "verdict " + (tC < 3*Math.max(tD,1e-9) ? "ok":"bad");
-  $("vN").textContent = "TV = "+tN.toFixed(5);
-  $("vN").className = "verdict " + (tN < 3*Math.max(tD,1e-9) ? "ok":"bad");
+  drawBars($("barsD"), lD.map(v=>v/n), "var(--sl)", scale);
+  drawBars($("barsC"), lC.map(v=>v/n), "var(--tl)", scale);
+  drawBars($("barsN"), lN.map(v=>v/n), "var(--wn)", scale);
+  $("vD").textContent = "mean TV = "+tD.toFixed(5); $("vD").className="verdict";
+  $("vC").textContent = "mean TV = "+tC.toFixed(5);
+  $("vC").className = "verdict " + (tC < 2.5*Math.max(tD,1e-12) ? "ok":"bad");
+  $("vN").textContent = "mean TV = "+tN.toFixed(5);
+  $("vN").className = "verdict " + (tN < 2.5*Math.max(tD,1e-12) ? "ok":"bad");
   const ratio = tN / Math.max(tD, 1e-12);
-  $("raceNote").innerHTML = tN > 3*tD
-    ? `The naive variant sits <span class="m" style="color:var(--wn)">${ratio.toFixed(0)}&times;</span> the floor at
-       ${n.toLocaleString()} draws &mdash; but that multiple is not a property of the algorithm. Raise the draws
-       and it grows, because the floor falls while the bias does not. The absolute distance
-       <span class="m">${tN.toFixed(4)}</span> is the figure that transfers.`
-    : `At this draft quality the naive bias is small enough to hide under sampling noise at
-       ${n.toLocaleString()} draws. It has not gone away &mdash; raise the draw count, or make the draft
-       worse, and it reappears. That is exactly what makes it dangerous.`;
+  $("raceNote").innerHTML = tN > 2.5*tD
+    ? `Averaged over ${REPS} independent runs of ${n.toLocaleString()} draws each. The naive variant sits
+       <span class="m" style="color:var(--wn)">${ratio.toFixed(0)}&times;</span> the floor &mdash; but that
+       multiple is not a property of the algorithm. Raise the draws and it grows, because the floor falls
+       while the bias does not. The absolute distance <span class="m">${tN.toFixed(4)}</span> is the figure
+       that transfers.`
+    : `Averaged over ${REPS} runs of ${n.toLocaleString()} draws. At this draft quality the naive bias is
+       small enough to hide under sampling noise. It has not gone away &mdash; raise the draw count, or use
+       the <em>Poor draft</em> preset, and it reappears. That is exactly what makes it dangerous.`;
 }
 
 /* ---------- efficiency model ---------- */
