@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When brute force beats HNSW — AI Engineering Lab</title>
+<meta name="description" content="Watch a navigable small-world graph build itself and get searched, then see measured conditions where exact brute-force search wins anyway.">
+<meta name="author" content="Aravinda Lakamapurmath">
+<meta name="theme-color" content="#15181E">
+<link rel="canonical" href="https://aravinda-lakamapurmath.github.io/hnsw.html">
+<link rel="icon" href="data:image/svg%2Bxml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2315181E'/%3E%3Cpath d='M1 7 Q14 11 24 16' stroke='%233D7DFF' stroke-width='1.6' fill='none'/%3E%3Cpath d='M1 16 Q14 16 24 16' stroke='%232FBFA4' stroke-width='2' fill='none'/%3E%3Cpath d='M1 25 Q14 21 24 16' stroke='%233D7DFF' stroke-width='1.6' fill='none'/%3E%3Ccircle cx='24' cy='16' r='3' fill='%232FBFA4'/%3E%3C/svg%3E">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="AI Engineering Lab">
+<meta property="og:title" content="When brute force beats HNSW: the geometry behind vector search">
+<meta property="og:description" content="Watch a navigable small-world graph build itself and get searched — then see the measured conditions where exact search wins anyway.">
+<meta property="og:url" content="https://aravinda-lakamapurmath.github.io/hnsw.html">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--gr:#15181E;--gr2:#1B1F27;--line:#2A2F3A;--line2:#353B47;--pt:#DCE2EA;--sl:#8E97A5;
+ --dim:#7D8694;--el:#3D7DFF;--tl:#2FBFA4;--wn:#E0A33E;--rd:#E06C5A;
+ --mono:ui-monospace,"JetBrains Mono",SFMono-Regular,Menlo,Consolas,monospace;
+ --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+:focus-visible{outline:2px solid var(--el);outline-offset:3px}
+.skip{position:absolute;left:-9999px;background:var(--gr2);color:var(--pt);padding:12px 18px;z-index:99;border:1px solid var(--el)}
+.skip:focus{left:8px;top:8px}
+body{background:var(--gr);color:var(--pt);font-family:var(--sans);line-height:1.65;font-size:16px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:900px;margin:0 auto;padding:0 24px}
+a{color:var(--pt);border-bottom:1px solid var(--line2);text-decoration:none;transition:border-color .15s,color .15s}
+a:hover{border-color:var(--el);color:var(--el)}
+h1,h2,h3{font-weight:500;letter-spacing:-.015em}
+h1{font-size:clamp(31px,5.6vw,50px);line-height:1.12;margin:18px 0 20px}
+h2{font-size:clamp(23px,3.6vw,31px);line-height:1.2;margin:0 0 14px}
+h3{font-size:18px;margin:0 0 8px}
+p{margin:0 0 16px}
+section{padding:54px 0;border-top:1px solid var(--line)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.lede{font-size:clamp(17px,2.3vw,20px);color:var(--sl);line-height:1.6}
+.m{font-family:var(--mono)}
+nav.top{padding:22px 0;font-size:14px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.panel{background:var(--gr2);border:1px solid var(--line);border-radius:6px;padding:20px;margin:20px 0}
+.lvl{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;
+ padding:3px 9px;border-radius:3px;border:1px solid var(--line2);color:var(--dim);margin-bottom:12px}
+.lvl.start{color:var(--tl);border-color:#2a5a52}
+.lvl.deep{color:var(--el);border-color:#2a4580}
+.lvl.meas{color:var(--wn);border-color:#5a4722}
+code{font-family:var(--mono);font-size:.92em;background:#11141a;border:1px solid var(--line);border-radius:3px;padding:1px 5px}
+.note{font-size:14.5px;color:var(--dim);line-height:1.55}
+canvas{width:100%;height:auto;display:block;background:#11141a;border:1px solid var(--line);border-radius:5px}
+.ctl{display:grid;grid-template-columns:118px 1fr 52px;gap:12px;align-items:center;margin-bottom:9px;font-size:14px}
+.ctl label{font-family:var(--mono);color:var(--sl);font-size:13px}
+.ctl output{font-family:var(--mono);color:var(--pt);text-align:right;font-size:13px}
+input[type=range]{width:100%;accent-color:var(--el);height:22px}
+button{font-family:var(--sans);font-size:14px;background:var(--gr);color:var(--pt);border:1px solid var(--line2);
+ border-radius:4px;padding:9px 15px;cursor:pointer;transition:border-color .15s,color .15s}
+button:hover{border-color:var(--el);color:var(--el)}
+button.pri{border-color:var(--el);color:var(--el)}
+button[aria-pressed=true]{border-color:var(--tl);color:var(--tl)}
+.btns{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.stat{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0 0}
+.big{font-family:var(--mono);font-size:25px;color:var(--el);line-height:1.2}
+.stat .l{font-size:12px;color:var(--dim);margin-top:3px;line-height:1.35}
+.key{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-top:12px}
+.key span{display:flex;align-items:center;gap:7px}
+.dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:0 0 16px}
+th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);font-weight:400}
+td.n{font-family:var(--mono)}
+.warn{border:1px solid #5a4722;border-radius:6px;padding:18px 20px;background:#1d1a14;margin:20px 0}
+.warn .eyebrow{color:var(--wn)}
+details{border:1px solid var(--line);border-radius:5px;padding:14px 16px;margin-bottom:10px;background:var(--gr2)}
+details summary{cursor:pointer;font-size:15.5px;color:var(--pt);list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"?";font-family:var(--mono);color:var(--el);margin-right:10px}
+details[open] summary{margin-bottom:10px;color:var(--el)}
+details .ans{font-size:15px;color:var(--sl);border-top:1px solid var(--line);padding-top:10px}
+footer{padding:40px 0 56px;border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}
+@media(max-width:720px){.stat{grid-template-columns:repeat(2,1fr)}.ctl{grid-template-columns:96px 1fr 46px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="wrap"><nav class="top"><a href="./">&larr; AI Engineering Lab</a><span class="note">Experiment 02</span></nav></div>
+
+<main id="main">
+<div class="wrap">
+  <div class="eyebrow">Intelligent data infrastructure &middot; interactive</div>
+  <h1>When brute force beats HNSW</h1>
+  <p class="lede">Every vector database is built on the premise that scanning everything is too
+  slow. That premise is usually right &mdash; and the conditions under which it is wrong turn out
+  to be measurable, and not the ones you would guess. First, watch the graph work. The numbers
+  come after.</p>
+</div>
+
+<!-- ===================================================== PART 1: BUILD -->
+<section><div class="wrap">
+  <span class="lvl start">Start here</span>
+  <h2>1 &middot; The graph builds itself, one point at a time</h2>
+  <p>HNSW is a stack of graphs. Every point lands on layer 0. Each point also gets a random
+  <em>maximum layer</em> drawn from an exponentially decaying distribution, so a few points
+  reach layer 1, far fewer reach layer 2, and so on. The top is nearly empty; the bottom holds
+  everything.</p>
+  <p>When a point is inserted, it does not get linked to its <span class="m">M</span> nearest
+  neighbours by brute force. It <em>searches</em> the graph that already exists to find
+  candidates &mdash; which is why <span class="m">efConstruction</span> matters: it is the
+  search budget used during building.</p>
+
+  <div class="panel">
+    <canvas id="cvBuild" width="880" height="520" role="img"
+      aria-label="Two-dimensional visualisation of a navigable small-world graph being built"></canvas>
+    <div class="key">
+      <span><i class="dot" style="background:var(--el)"></i>layer 0 (all points)</span>
+      <span><i class="dot" style="background:var(--tl)"></i>layer 1</span>
+      <span><i class="dot" style="background:var(--wn)"></i>layer 2+</span>
+      <span><i class="dot" style="background:var(--rd)"></i>just inserted</span>
+    </div>
+    <div style="margin-top:16px">
+      <div class="ctl"><label for="bN">points</label>
+        <input type="range" id="bN" min="30" max="400" step="10" value="160"><output id="bNo">160</output></div>
+      <div class="ctl"><label for="bM">M</label>
+        <input type="range" id="bM" min="2" max="12" step="1" value="5"><output id="bMo">5</output></div>
+      <div class="ctl"><label for="bEfc">efConstruction</label>
+        <input type="range" id="bEfc" min="2" max="60" step="1" value="20"><output id="bEfco">20</output></div>
+    </div>
+    <div class="btns">
+      <button class="pri" id="bPlay">Build it step by step</button>
+      <button id="bAll">Build instantly</button>
+      <button id="bLayer" aria-pressed="false">Show upper layers only</button>
+      <button id="bCluster" aria-pressed="false">Clustered points</button>
+    </div>
+    <div class="stat">
+      <div><div class="big" id="sN">&mdash;</div><div class="l">points inserted</div></div>
+      <div><div class="big" id="sL">&mdash;</div><div class="l">layers created</div></div>
+      <div><div class="big" id="sE">&mdash;</div><div class="l">links at layer 0</div></div>
+      <div><div class="big" id="sD">&mdash;</div><div class="l">mean degree, layer 0</div></div>
+    </div>
+  </div>
+  <p class="note">Raise <span class="m">M</span> and the graph thickens &mdash; more links per point,
+  more memory, more edges to follow at query time. Lower <span class="m">efConstruction</span> and
+  the build gets sloppier: each new point searches less thoroughly for its neighbours, so it ends up
+  linked to points that are not quite its nearest. That damage is permanent; no amount of search
+  budget at query time fully recovers it.</p>
+</div></section>
+
+<!-- ===================================================== PART 2: SEARCH -->
+<section><div class="wrap">
+  <span class="lvl start">Start here</span>
+  <h2>2 &middot; A query falls through the layers</h2>
+  <p>Search starts at the single entry point on the top layer and greedily walks to whichever
+  neighbour is closer to the query. When no neighbour is closer, it drops a layer and continues
+  from there. The upper layers are a coarse map: long hops that cover ground fast. Layer 0 is
+  where the careful work happens, using a candidate list of size
+  <span class="m">efSearch</span>.</p>
+
+  <div class="panel">
+    <canvas id="cvSearch" width="880" height="520" role="img"
+      aria-label="Visualisation of a query descending through graph layers and exploring candidates"></canvas>
+    <div class="key">
+      <span><i class="dot" style="background:var(--rd)"></i>query</span>
+      <span><i class="dot" style="background:var(--wn)"></i>visited</span>
+      <span><i class="dot" style="background:var(--tl)"></i>found (approximate)</span>
+      <span><i class="dot" style="border:2px solid var(--el);background:transparent"></i>true nearest (exact)</span>
+    </div>
+    <div style="margin-top:16px">
+      <div class="ctl"><label for="sEf">efSearch</label>
+        <input type="range" id="sEf" min="1" max="60" step="1" value="8"><output id="sEfo">8</output></div>
+      <div class="ctl"><label for="sK">k</label>
+        <input type="range" id="sK" min="1" max="12" step="1" value="5"><output id="sKo">5</output></div>
+      <div class="ctl"><label for="sM">M</label>
+        <input type="range" id="sM" min="2" max="10" step="1" value="4"><output id="sMo">4</output></div>
+      <div class="ctl"><label for="sEfc">efConstruction</label>
+        <input type="range" id="sEfc" min="2" max="40" step="1" value="8"><output id="sEfco">8</output></div>
+    </div>
+    <div class="btns">
+      <button class="pri" id="sPlay">Animate the descent</button>
+      <button id="sNew">New random query</button>
+      <button id="sShowAll" aria-pressed="true">Hide layer-0 links</button>
+    </div>
+    <div class="stat">
+      <div><div class="big" id="qRec">&mdash;</div><div class="l">recall against exact search</div></div>
+      <div><div class="big" id="qVis">&mdash;</div><div class="l">points visited</div></div>
+      <div><div class="big" id="qTot">&mdash;</div><div class="l">points in the index</div></div>
+      <div><div class="big" id="qFrac">&mdash;</div><div class="l">fraction of the index touched</div></div>
+    </div>
+  </div>
+  <p>Blue rings are the true nearest neighbours, computed by checking every point. Teal dots are
+  what the graph returned. When a ring has no teal dot inside it, the search missed a true
+  neighbour &mdash; that is exactly what recall measures. At the default settings there are usually none &mdash; two dimensions are easy. To make
+  misses appear, drag <span class="m">M</span> down: at M=2 most of the rings end up empty.</p>
+  <p class="note"><strong style="color:var(--pt)">That trade is the whole technique.</strong> The
+  "fraction touched" figure is the one that matters: exact search touches 100% of the index, every
+  time, and is never wrong. HNSW touches a sliver and is occasionally wrong. Whether that is a good
+  deal depends on how big the sliver has to be &mdash; which is what section 4 measures.</p>
+
+  <div class="panel" style="border-color:#2a4580">
+    <div class="eyebrow" style="color:var(--el);margin-bottom:10px">Two things this panel will show you that I did not expect</div>
+    <p class="note" style="margin-bottom:10px"><strong style="color:var(--pt)">1. In two dimensions,
+    efSearch barely matters.</strong> Leave M at 4 and sweep efSearch from 1 to 60: recall hardly
+    moves. Measured over 150 random queries on this graph, it went 0.98 &rarr; 1.00. Two dimensions
+    are simply easy &mdash; there is so much distance contrast that greedy descent lands on the right
+    answer almost regardless of budget. Contrast that with the 128-dimensional measurement in section
+    4, where the same parameter took recall from 0.32 to 0.99. <em>The difficulty being illustrated
+    here is not visible in two dimensions, which is exactly why the benchmark is not run in two
+    dimensions.</em></p>
+    <p class="note" style="margin-bottom:0"><strong style="color:var(--pt)">2. Query budget can
+    compensate for a thin graph &mdash; until it cannot.</strong> Drag <span class="m">M</span> to 3
+    and recall drops to about 0.77 at <span class="m">efSearch</span>&nbsp;=&nbsp;1. Push efSearch to
+    60 and it climbs back to roughly 0.99 &mdash; the links are there, you just have to explore
+    harder to find them, and the "fraction touched" figure shows what that costs. Now drag
+    <span class="m">M</span> to 2. Recall sits near <strong>0.37</strong>, and the same efSearch
+    sweep moves it only to <strong>0.39</strong>. Those edges were never built, and no amount of
+    exploring creates them. That is the difference between a graph that is <em>expensive to search</em>
+    and one that is <em>missing information</em>.</p>
+  </div>
+</div></section>
+
+<!-- ===================================================== PART 3: GEOMETRY -->
+<section><div class="wrap">
+  <span class="lvl deep">Going deeper</span>
+  <h2>3 &middot; Why it works, and when it stops</h2>
+  <p>Greedy descent needs a <em>gradient</em>: at each step, some neighbour must be meaningfully
+  closer to the query than the others. In two dimensions that is easy &mdash; you can see it in the
+  panel above. The difficulty is what happens as dimension rises.</p>
+  <p>In high dimensions with no structure, distances concentrate: every point sits at roughly the
+  same distance from every other. Measured on 128-dimensional isotropic Gaussian data, the
+  <em>farthest</em> of 3,000 sampled points was only <strong>1.46&times;</strong> as far as the
+  nearest. There is almost no gradient to follow, so the walk wanders.</p>
+  <p>Real embeddings are not like that. They lie near a much lower-dimensional surface inside
+  their ambient dimension, and that surface restores the contrast the walk depends on.</p>
+  <div class="panel">
+    <div class="eyebrow" style="margin-bottom:12px">Measured, 128 ambient dimensions throughout</div>
+    <table>
+      <tr><th>dataset</th><th>PR (linear)</th><th>two-NN (nonlinear)</th><th>far/near contrast</th></tr>
+      <tr><td>isotropic Gaussian</td><td class="n">126.0</td><td class="n">74.4</td><td class="n">1.46</td></tr>
+      <tr><td>manifold, m=32</td><td class="n">25.8</td><td class="n">29.9</td><td class="n">2.34</td></tr>
+      <tr><td>manifold, m=8</td><td class="n">7.6</td><td class="n">10.5</td><td class="n">5.82</td></tr>
+      <tr><td>manifold, m=2</td><td class="n">1.9</td><td class="n">3.6</td><td class="n">106.50</td></tr>
+      <tr><td>sklearn digits (real data)</td><td class="n">13.2</td><td class="n">12.0</td><td class="n">4.13</td></tr>
+    </table>
+    <p class="note" style="margin-bottom:0"><strong style="color:var(--pt)">These are three different
+    quantities and they disagree in both directions.</strong> Participation ratio is a
+    covariance-spectrum statistic &mdash; purely linear, and blind to nonlinear structure. The
+    two-NN estimator targets nonlinear intrinsic dimension but is biased low at high dimension with
+    finite samples: it reads 74.4 for data whose true intrinsic dimension is 128. Neither is ground
+    truth, and neither should be quoted as "the" intrinsic dimensionality.</p>
+  </div>
+  <div class="warn">
+    <div class="eyebrow" style="margin-bottom:8px">A correlation, not a proven cause</div>
+    <p class="note" style="margin-bottom:0">Distance contrast tracks the speedups closely, and the
+    mechanism is plausible. But contrast, participation ratio and intrinsic dimension all move
+    together across these datasets, so none of them is isolated. Establishing cause would need an
+    intervention that changes contrast while holding the rest fixed. That was not done here, so
+    treat concentration as a contributing mechanism, not the demonstrated sole cause.</p>
+    <p class="note" style="margin:10px 0 0"><strong style="color:var(--pt)">And it is not a
+    validated predictor.</strong> Contrast tracks speedup across these five synthetic datasets.
+    That is not the same as being able to measure contrast on a real embedding corpus and predict
+    the speedup you will get. No real corpus was tested here, so treat the relationship as a
+    hypothesis worth checking on your own data, not a rule to plan capacity with.</p>
+  </div>
+</div></section>
+
+<!-- ===================================================== PART 4: BENCHMARK -->
+<section><div class="wrap">
+  <span class="lvl meas">Measured with hnswlib &mdash; not the visualisation above</span>
+  <h2>4 &middot; The numbers</h2>
+  <div class="warn">
+    <div class="eyebrow" style="margin-bottom:8px">Read this before the table</div>
+    <p class="note" style="margin-bottom:0">Everything in sections 1&ndash;2 is a <strong>teaching
+    visualisation</strong>: a real HNSW implementation, but running on a few hundred
+    <strong>two-dimensional</strong> points inside your browser. It is there to make the mechanism
+    visible. <strong>None of the figures below come from it.</strong> They come from
+    <a href="https://github.com/nmslib/hnswlib">hnswlib</a>, the reference C++ implementation, on
+    128-dimensional data with exact brute-force ground truth. Do not read the browser animation as
+    a benchmark of anything.</p>
+  </div>
+
+  <p>The question is not "is approximate search fast" but "fast compared to <em>what</em>". Exact
+  search has a mode that is easy to forget: if queries arrive in a batch, scanning everything is one
+  large matrix multiply, and matrix multiplies are extraordinarily well optimised. If queries arrive
+  one at a time, that option disappears.</p>
+  <p>So both are reported. N = 50,000, d = 128, recall &ge; 0.95, mean of 3 seeds:</p>
+
+  <table>
+    <tr><th>data</th><th>exact, 1 query</th><th>exact, batched</th><th>HNSW, 1 query</th>
+        <th>vs 1 query</th><th>vs batched</th></tr>
+    <tr><td>isotropic Gaussian</td><td class="n">1129.5 &micro;s</td><td class="n">457.0 &micro;s</td>
+        <td class="n">864.7 &micro;s</td><td class="n" style="color:var(--wn)">1.3&times;</td>
+        <td class="n" style="color:var(--rd)">0.53&times;</td></tr>
+    <tr><td>manifold, m=32</td><td class="n">2015.9 &micro;s</td><td class="n">695.4 &micro;s</td>
+        <td class="n">75.8 &micro;s</td><td class="n" style="color:var(--tl)">26.6&times;</td>
+        <td class="n" style="color:var(--tl)">9.17&times;</td></tr>
+    <tr><td>manifold, m=8</td><td class="n">2022.2 &micro;s</td><td class="n">716.0 &micro;s</td>
+        <td class="n">16.4 &micro;s</td><td class="n" style="color:var(--tl)">123.3&times;</td>
+        <td class="n" style="color:var(--tl)">43.6&times;</td></tr>
+  </table>
+
+  <p><strong>Two variables decide this, not one.</strong> How much structure the data has, and how
+  queries arrive. On structureless data in batch mode, exact search wins outright &mdash; HNSW is
+  roughly half its speed. The same index on the same data wins slightly when queries come one at a
+  time. On data with real structure it wins by two orders of magnitude in either mode.</p>
+  <p class="note">The &plusmn; figures are <strong>sample standard deviations across three
+  random seeds</strong> (independently generated data and independently built indexes) &mdash; not
+  standard errors, and not within-index timing jitter. With n=3 they are weakly determined.
+  Isotropic data varied by &plusmn;122.5&nbsp;&micro;s against &plusmn;2.6 and
+  &plusmn;4.8&nbsp;&micro;s on the structured sets, but <strong>that spread does not on its own
+  show anything about how the traversal behaves.</strong> Each seed reached the recall target at a
+  different <span class="m">efSearch</span> and therefore at a different achieved recall, so the
+  spread mixes together: the budget needed, the recall actually attained, differences in graph
+  quality between builds, and ordinary machine noise. Separating those needs per-query
+  distance-computation counts, which were not measured. No mechanism is claimed from it.</p>
+
+  <h3 style="margin-top:28px">No cliff appeared</h3>
+  <p>This experiment was framed as looking for a recall cliff. There wasn't one. Recall rose
+  smoothly and monotonically with <span class="m">efSearch</span>, with diminishing returns
+  throughout (+0.109, +0.075, +0.092, +0.066, +0.086, +0.043, +0.052, +0.021, +0.019, +0.005), and
+  decayed smoothly with dimensionality. <strong>That is not evidence that recall cliffs cannot
+  occur</strong> &mdash; only that none appeared under these conditions, with this metric, on this
+  data, over these parameter ranges.</p>
+
+  <h3 style="margin-top:26px">Memory, separated properly</h3>
+  <p class="note">An earlier version of this reported "total index bytes minus vector bytes" as
+  graph memory. That also absorbs labels and level metadata. Separated:</p>
+  <table>
+    <tr><th>M</th><th>total B/elem</th><th>vectors</th><th>non-vector</th>
+        <th>analytic L0 links</th><th>label</th><th>residual</th></tr>
+    <tr><td class="n">4</td><td class="n">566.6</td><td class="n">512</td><td class="n">54.6</td><td class="n">36</td><td class="n">8</td><td class="n">10.6</td></tr>
+    <tr><td class="n">16</td><td class="n">660.6</td><td class="n">512</td><td class="n">148.6</td><td class="n">132</td><td class="n">8</td><td class="n">8.6</td></tr>
+    <tr><td class="n">64</td><td class="n">1044.2</td><td class="n">512</td><td class="n">532.2</td><td class="n">516</td><td class="n">8</td><td class="n">8.2</td></tr>
+  </table>
+  <p class="note">The level-0 link block is <span class="m">2M&times;4 + 4</span> bytes. It accounts
+  for nearly all the non-vector cost. The residual &mdash; upper-layer links plus overhead &mdash; is
+  roughly constant at 8&ndash;11 bytes, which is why hnswlib's documented
+  &ldquo;M&nbsp;&times;&nbsp;8&ndash;10 bytes per element&rdquo; fits at large M and overshoots
+  proportionally at small M. Graph memory is also independent of ambient dimension: 148.4 bytes per
+  element at every d from 8 to 512 with M=16. Vectors scale with d; links do not.</p>
+
+  <h3 style="margin-top:26px">Method</h3>
+  <p class="note">2 CPU cores. BLAS pinned to 1 thread (checked: pinning changed a 3&times; GEMM from
+  0.441&nbsp;s to 0.435&nbsp;s, so threading was not skewing the comparison). hnswlib builds with 2
+  threads, queries with 1. L2 metric, k=10, 200 queries, M=16, efConstruction=200, latency as best of
+  3 repetitions, 3 random seeds. Ground truth is a full exact scan, not an approximation. Every
+  latency quoted is paired with the recall actually achieved at that setting, never with a target.</p>
+  <div class="panel" style="margin-top:14px">
+    <div class="eyebrow" style="margin-bottom:10px">Cross-implementation checks, run before publishing any figure</div>
+    <p class="note" style="margin-bottom:8px"><strong style="color:var(--pt)">Metric.</strong>
+    hnswlib's <span class="m">l2</span> space returns <em>squared</em> euclidean distance &mdash;
+    verified against a float64 recomputation (155.48820 against 155.48820). The ground truth ranks
+    by squared L2 too. Squared and plain L2 induce the same ordering, so top-k is unaffected
+    either way.</p>
+    <p class="note" style="margin-bottom:8px"><strong style="color:var(--pt)">Precision.</strong>
+    The ground truth uses the expansion
+    <span class="m">&#8214;a&#8214;&sup2; &minus; 2a&middot;b + &#8214;b&#8214;&sup2;</span> in
+    float32, which is vulnerable to catastrophic cancellation. Checked against a float64
+    sum-of-squared-differences reference over 120 queries: <strong>100% identical ordered top-10
+    lists</strong>. The shortcut did not change which neighbours were selected.</p>
+    <p class="note" style="margin-bottom:0"><strong style="color:var(--pt)">Top-k and ties.</strong>
+    No exact duplicate distances among 20,000 continuous-valued points, and the smallest gap between
+    consecutive true neighbours was 2.3&times;10&#8315;&sup2; &mdash; so tie-breaking policy does not
+    arise. Recall is a set intersection, so ordering within the k is irrelevant to it.</p>
+  </div>
+  <div class="warn">
+    <div class="eyebrow" style="margin-bottom:8px">What could not be tested</div>
+    <p class="note" style="margin-bottom:8px"><strong style="color:var(--pt)">Every speedup figure
+    on this page comes from synthetic data.</strong> The datasets are Gaussian draws and random
+    linear projections of Gaussian draws. They were constructed to vary one property at a time,
+    which is what makes them useful &mdash; and also what makes them unlike real embeddings, which
+    carry semantic structure no random projection reproduces.</p>
+    <p class="note" style="margin-bottom:8px"><strong style="color:var(--pt)">No real embedding
+    corpus could be obtained.</strong> The hosts that serve them are blocked by this environment's
+    network policy. The only real data available was scikit-learn's bundled digits: 1,797 points,
+    64 ambient dimensions, PR 13.2, two-NN 12.0, contrast 4.13. That is a <em>sanity check on the
+    dimensionality measures only</em> &mdash; it confirms real data can sit far below its ambient
+    dimension, which is the pattern the synthetic manifolds imitate. At 1,797 points it supports no
+    latency, recall or speedup conclusion whatsoever, and none is drawn from it.</p>
+    <p class="note" style="margin-bottom:0">So: <strong>whether any of this transfers to real
+    embeddings at scale is untested and open.</strong> L2 only; cosine and inner-product indexes
+    were not tested. Two cores, so ratios transfer and absolute latencies do not.</p>
+  </div>
+</div></section>
+
+<!-- ===================================================== PART 5: QUIZ -->
+<section><div class="wrap">
+  <span class="lvl start">Check yourself</span>
+  <h2>5 &middot; Four questions</h2>
+  <details><summary>Your corpus has 40,000 chunks and queries arrive in nightly batches. Should you build a vector index?</summary>
+  <div class="ans">Probably not, on these numbers. Batched exact search was the strongest option on
+  structureless data and remained competitive even with structure, because a batch is one large
+  matrix multiply. Measure your own data's structure first &mdash; if its intrinsic dimension is low
+  the index may still win big &mdash; but "we have 40,000 vectors" is not on its own a reason to
+  build one, and the index also costs build time and memory the batch scan does not.</div></details>
+
+  <details><summary>Why does lowering efConstruction hurt in a way that raising efSearch cannot fix?</summary>
+  <div class="ans">efConstruction is the search budget used <em>while building</em>. A point inserted
+  with a small budget finds poor candidates and gets linked to neighbours that are not actually its
+  nearest. Those links are what every future query must traverse. Query-time budget lets you explore
+  more of a bad graph; it does not add the edges that were never created. Build quality is baked in.</div></details>
+
+  <details><summary>Two datasets both have 128 columns. One gets a 123× speedup, the other 1.3×. What differs?</summary>
+  <div class="ans">How many dimensions the data actually <em>uses</em>. Ambient dimension is just how
+  many numbers you store. What matters is whether points lie near a lower-dimensional surface, which
+  preserves the distance contrast greedy descent needs. Measured here: far/near contrast of 5.82 on
+  the m=8 manifold against 1.46 on isotropic Gaussian. Careful, though &mdash; contrast correlates
+  with the speedup, it has not been shown to cause it.</div></details>
+
+  <details><summary>Recall is smooth in efSearch here. Does that mean recall cliffs don't exist?</summary>
+  <div class="ans">No. It means none appeared under these conditions: L2 metric, these synthetic and
+  one small real dataset, this parameter range, this implementation. Absence of a phenomenon in one
+  experiment is not evidence of its impossibility. A different metric, a pathological data
+  distribution, or a filtered search could behave differently, and none of those were tested.</div></details>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Reproduce it</h2>
+  <p>Scripts run on CPU with numpy, hnswlib and scikit-learn. No GPU, no model download, no paid
+  service, no network access needed.</p>
+  <p class="note">Tested with Python 3.13.18 / numpy 2.5.3 / hnswlib, and Python 3.10.12 / numpy
+  2.2.6.</p>
+  <h3 style="margin-top:26px">Sources</h3>
+  <ul class="note" style="margin-left:20px;line-height:2">
+    <li>Malkov &amp; Yashunin. <a href="https://arxiv.org/abs/1603.09320">Efficient and robust approximate nearest neighbor search using Hierarchical Navigable Small World graphs</a>. 2016&ndash;2018.</li>
+    <li>Facco, d'Errico, Rodriguez &amp; Laio. <a href="https://arxiv.org/abs/1803.06992">Estimating the intrinsic dimension of datasets by a minimal neighborhood information</a>. 2017.</li>
+    <li><a href="https://github.com/nmslib/hnswlib">hnswlib</a> and its <a href="https://github.com/nmslib/hnswlib/blob/master/ALGO_PARAMS.md">parameter guide</a>.</li>
+  </ul>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  Aravinda Lakamapurmath &middot; <a href="./">AI Engineering Lab</a> &middot;
+  <a href="https://github.com/aravinda-lakamapurmath">GitHub</a><br>
+  <span style="color:var(--line2)">Sections 1&ndash;2 compute live in your browser. Section 4 reports measurements made with hnswlib.</span>
+</div></footer>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+
+/* ---------------- a real (small, 2-D) HNSW, for teaching ---------------- */
+function makeHNSW(pts,M,efC,rnd){
+  // level multiplier mL = 1/ln(M), per Malkov & Yashunin. Hardcoding 1/ln(2)
+  // produced a far taller hierarchy than the paper specifies.
+  const ML=1/Math.log(Math.max(2,M));
+  const Mmax0=M*2, layers=[], levels=new Array(pts.length).fill(0);
+  let ep=-1, top=-1;
+  const d2=(a,b)=>{const dx=a[0]-b[0],dy=a[1]-b[1];return dx*dx+dy*dy;};
+  const L=l=>{ while(layers.length<=l) layers.push(new Map()); return layers[l]; };
+  const nb=(l,i)=>{const g=L(l); if(!g.has(i)) g.set(i,[]); return g.get(i);};
+
+  function searchLayer(q,entry,ef,l){
+    const vis=new Set(entry), cand=[...entry], res=[...entry];
+    const key=i=>d2(pts[i],q);
+    while(cand.length){
+      cand.sort((a,b)=>key(a)-key(b));
+      const c=cand.shift();
+      res.sort((a,b)=>key(a)-key(b));
+      if(res.length>=ef && key(c)>key(res[res.length-1])) break;
+      for(const e of nb(l,c)) if(!vis.has(e)){ vis.add(e);
+        res.sort((a,b)=>key(a)-key(b));
+        if(res.length<ef || key(e)<key(res[res.length-1])){ cand.push(e); res.push(e);
+          res.sort((a,b)=>key(a)-key(b)); if(res.length>ef) res.length=ef; } }
+    }
+    res.sort((a,b)=>key(a)-key(b)); if(res.length>ef) res.length=ef;
+    return {res,vis};
+  }
+  function connect(l,i,cands,maxConn){
+    const key=j=>d2(pts[i],pts[j]);
+    const sel=[...cands].sort((a,b)=>key(a)-key(b)).slice(0,M);
+    L(l).set(i,sel);
+    for(const j of sel){ const nj=nb(l,j); if(!nj.includes(i)) nj.push(i);
+      if(nj.length>maxConn){ const kj=x=>d2(pts[j],pts[x]);
+        nj.sort((a,b)=>kj(a)-kj(b)); nj.length=maxConn; } }
+  }
+  function insert(i){
+    const l=Math.min(31,Math.floor(-Math.log(Math.max(rnd(),1e-12))*ML));
+    levels[i]=l;
+    if(ep<0){ for(let x=0;x<=l;x++) L(x).set(i,[]); ep=i; top=l; return; }
+    let cur=ep;
+    for(let lc=top;lc>l;lc--){ const r=searchLayer(pts[i],[cur],1,lc); cur=r.res[0]; }
+    for(let lc=Math.min(l,top);lc>=0;lc--){
+      const r=searchLayer(pts[i],[cur],Math.max(efC,M),lc);
+      connect(lc,i,r.res.filter(x=>x!==i),lc===0?Mmax0:M);
+      cur=r.res[0];
+    }
+    for(let x=top+1;x<=l;x++) L(x).set(i,[]);
+    if(l>top){ top=l; ep=i; }
+  }
+  function search(q,ef,k){
+    if(ep<0) return {res:[],visited:new Set(),path:[]};
+    let cur=ep; const path=[], visited=new Set([ep]);
+    for(let lc=top;lc>0;lc--){ const r=searchLayer(q,[cur],1,lc);
+      r.vis.forEach(v=>visited.add(v)); path.push({layer:lc,node:r.res[0]}); cur=r.res[0]; }
+    const r=searchLayer(q,[cur],Math.max(ef,k),0);
+    r.vis.forEach(v=>visited.add(v)); path.push({layer:0,node:r.res[0]});
+    return {res:r.res.slice(0,k),visited,path};
+  }
+  return {insert,search,layers,levels,get top(){return top;},get ep(){return ep;}};
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* ---------------------------- shared drawing ---------------------------- */
+const PAD=36;
+function proj(c,p){return [PAD+p[0]*(c.width-2*PAD), PAD+p[1]*(c.height-2*PAD)];}
+function clear(c){const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);
+  x.fillStyle='#11141a';x.fillRect(0,0,c.width,c.height);return x;}
+const LC=['#3D7DFF','#2FBFA4','#E0A33E','#E06C5A'];
+
+function drawGraph(c,pts,H,opts){
+  const x=clear(c), o=opts||{};
+  const maxL=H.layers.length-1;
+  const showLayers = o.upperOnly ? Array.from({length:maxL},(_,i)=>i+1) : (o.layerSet||[0]);
+  for(const l of showLayers){ const g=H.layers[l]; if(!g) continue;
+    x.strokeStyle=LC[Math.min(l,3)]; x.globalAlpha=l===0?0.16:0.5; x.lineWidth=l===0?1:1.6;
+    for(const [i,ns] of g){ const a=proj(c,pts[i]);
+      for(const j of ns){ const b=proj(c,pts[j]); x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke(); } } }
+  x.globalAlpha=1;
+  for(let i=0;i<pts.length;i++){ if(o.only && !o.only.has(i)) continue;
+    const p=proj(c,pts[i]), lv=H.levels[i]||0;
+    x.fillStyle = (o.highlight===i)?'#E06C5A':LC[Math.min(lv,3)];
+    x.beginPath();x.arc(p[0],p[1],lv>0?4.2:2.9,0,7);x.fill(); }
+}
+
+/* ---------------------------- PART 1: build ---------------------------- */
+let bPts=[],bH=null,bTimer=null,bUpper=false,bClust=false,bInserted=0;
+function bData(n){ const r=mulberry32(99);
+  if(!bClust) return Array.from({length:n},()=>[0.05+0.9*r(),0.05+0.9*r()]);
+  const cs=Array.from({length:5},()=>[0.15+0.7*r(),0.15+0.7*r()]);
+  return Array.from({length:n},()=>{const c=cs[Math.floor(r()*cs.length)];
+    return [Math.min(0.97,Math.max(0.03,c[0]+(r()-0.5)*0.22)),
+            Math.min(0.97,Math.max(0.03,c[1]+(r()-0.5)*0.22))];});
+}
+function bReset(){ clearInterval(bTimer); bTimer=null;
+  bPts=bData(+$('bN').value); bH=makeHNSW(bPts,+$('bM').value,+$('bEfc').value,mulberry32(7));
+  bInserted=0; bStats(); drawGraph($('cvBuild'),bPts,bH,{upperOnly:bUpper,only:new Set()}); }
+function bStats(){
+  const g=bH.layers[0]||new Map(); let e=0; for(const [,n] of g) e+=n.length;
+  $('sN').textContent=bInserted; $('sL').textContent=bH.layers.length;
+  $('sE').textContent=Math.round(e/2);
+  $('sD').textContent=bInserted?(e/bInserted).toFixed(1):'0';
+}
+function bStep(){ if(bInserted>=bPts.length){clearInterval(bTimer);bTimer=null;return;}
+  bH.insert(bInserted); bInserted++;
+  drawGraph($('cvBuild'),bPts,bH,{upperOnly:bUpper,highlight:bInserted-1,
+    only:new Set(Array.from({length:bInserted},(_,i)=>i))});
+  bStats(); }
+$('bPlay').onclick=()=>{ if(bTimer){clearInterval(bTimer);bTimer=null;$('bPlay').textContent='Build it step by step';return;}
+  if(bInserted>=bPts.length) bReset();
+  $('bPlay').textContent='Pause'; bTimer=setInterval(()=>{bStep(); if(!bTimer)$('bPlay').textContent='Build it step by step';},45); };
+$('bAll').onclick=()=>{ bReset(); while(bInserted<bPts.length){bH.insert(bInserted);bInserted++;}
+  drawGraph($('cvBuild'),bPts,bH,{upperOnly:bUpper}); bStats(); $('bPlay').textContent='Build it step by step'; };
+$('bLayer').onclick=e=>{ bUpper=!bUpper; e.target.setAttribute('aria-pressed',bUpper);
+  e.target.textContent=bUpper?'Show layer 0':'Show upper layers only';
+  drawGraph($('cvBuild'),bPts,bH,{upperOnly:bUpper,only:bInserted<bPts.length?new Set(Array.from({length:bInserted},(_,i)=>i)):null}); };
+$('bCluster').onclick=e=>{ bClust=!bClust; e.target.setAttribute('aria-pressed',bClust);
+  e.target.textContent=bClust?'Uniform points':'Clustered points'; bReset(); };
+for(const id of ['bN','bM','bEfc']) $(id).addEventListener('input',e=>{ $(id+'o').textContent=e.target.value; bReset(); });
+
+/* ---------------------------- PART 2: search ---------------------------- */
+let sPts=[],sH=null,sQ=[0.5,0.5],sTimer=null,sShow=true;
+function sBuild(){ const r=mulberry32(21);
+  sPts=Array.from({length:220},()=>[0.05+0.9*r(),0.05+0.9*r()]);
+  sH=makeHNSW(sPts,+$('sM').value,+$('sEfc').value,mulberry32(5));
+  for(let i=0;i<sPts.length;i++) sH.insert(i); }
+function exactK(q,k){ return sPts.map((p,i)=>[i,(p[0]-q[0])**2+(p[1]-q[1])**2])
+  .sort((a,b)=>a[1]-b[1]).slice(0,k).map(a=>a[0]); }
+function sRender(visited,found,truth){
+  const c=$('cvSearch'), x=clear(c);
+  if(sShow){ const g=sH.layers[0]; x.strokeStyle='#3D7DFF'; x.globalAlpha=0.10; x.lineWidth=1;
+    for(const [i,ns] of g){ const a=proj(c,sPts[i]);
+      for(const j of ns){ const b=proj(c,sPts[j]); x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke(); } } }
+  x.globalAlpha=1;
+  for(let i=0;i<sPts.length;i++){ const p=proj(c,sPts[i]), lv=sH.levels[i]||0;
+    x.fillStyle = visited&&visited.has(i) ? '#E0A33E' : (lv>0?'#2a3550':'#39404e');
+    x.beginPath();x.arc(p[0],p[1],visited&&visited.has(i)?3.6:2.6,0,7);x.fill(); }
+  if(truth) for(const i of truth){ const p=proj(c,sPts[i]);
+    x.strokeStyle='#3D7DFF';x.lineWidth=2;x.beginPath();x.arc(p[0],p[1],9,0,7);x.stroke(); }
+  if(found) for(const i of found){ const p=proj(c,sPts[i]);
+    x.fillStyle='#2FBFA4';x.beginPath();x.arc(p[0],p[1],4.6,0,7);x.fill(); }
+  const q=proj(c,sQ); x.fillStyle='#E06C5A';x.beginPath();x.arc(q[0],q[1],6.5,0,7);x.fill();
+  x.strokeStyle='#E06C5A';x.globalAlpha=.45;x.lineWidth=1.5;
+  x.beginPath();x.arc(q[0],q[1],13,0,7);x.stroke();x.globalAlpha=1;
+}
+function sRun(){ const ef=+$('sEf').value, k=+$('sK').value;
+  const r=sH.search(sQ,ef,k), truth=exactK(sQ,k);
+  const hit=r.res.filter(i=>truth.includes(i)).length;
+  $('qRec').textContent=(hit/k*100).toFixed(0)+'%';
+  $('qRec').style.color = hit===k?'var(--tl)':(hit/k>=0.6?'var(--wn)':'var(--rd)');
+  $('qVis').textContent=r.visited.size;
+  $('qTot').textContent=sPts.length;
+  $('qFrac').textContent=(r.visited.size/sPts.length*100).toFixed(0)+'%';
+  sRender(r.visited,r.res,truth); return r; }
+$('sPlay').onclick=()=>{ clearInterval(sTimer);
+  const ef=+$('sEf').value,k=+$('sK').value, r=sH.search(sQ,ef,k), truth=exactK(sQ,k);
+  const order=[...r.visited]; let n=0; sRender(new Set(),null,truth);
+  sTimer=setInterval(()=>{ n+=Math.max(1,Math.round(order.length/28));
+    if(n>=order.length){ clearInterval(sTimer); sRun(); return; }
+    sRender(new Set(order.slice(0,n)),null,truth); },55); };
+$('sNew').onclick=()=>{ clearInterval(sTimer); sQ=[0.08+0.84*Math.random(),0.08+0.84*Math.random()]; sRun(); };
+$('sShowAll').onclick=e=>{ sShow=!sShow; e.target.setAttribute('aria-pressed',sShow);
+  e.target.textContent=sShow?'Hide layer-0 links':'Show layer-0 links'; sRun(); };
+for(const id of ['sEf','sK']) $(id).addEventListener('input',e=>{ $(id+'o').textContent=e.target.value; clearInterval(sTimer); sRun(); });
+// M and efConstruction change the GRAPH, so the index must be rebuilt
+for(const id of ['sM','sEfc']) $(id).addEventListener('input',e=>{ $(id+'o').textContent=e.target.value;
+  clearInterval(sTimer); sBuild(); sRun(); });
+
+bReset(); $('bAll').click();
+sBuild(); sRun();
+</script>
+</body>
+</html>
