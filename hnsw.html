@@ -140,8 +140,9 @@ footer{padding:40px 0 56px;border-top:1px solid var(--line);color:var(--dim);fon
   <p class="note">Raise <span class="m">M</span> and the graph thickens &mdash; more links per point,
   more memory, more edges to follow at query time. Lower <span class="m">efConstruction</span> and
   the build gets sloppier: each new point searches less thoroughly for its neighbours, so it ends up
-  linked to points that are not quite its nearest. That damage is permanent; no amount of search
-  budget at query time fully recovers it.</p>
+  linked to points that are not quite its nearest. A thin graph is not always fatal &mdash; section 2
+  shows query budget recovering most of the loss at M=3 &mdash; but it costs you exploration every
+  time, and past a point the links simply are not there to follow.</p>
 </div></section>
 
 <!-- ===================================================== PART 2: SEARCH -->
